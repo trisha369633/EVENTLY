@@ -412,19 +412,21 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
         nextErrors[key] = 'Enter a fee of zero or more.'
       }
     }
-    if (!Number.isInteger(Number(maxGuests)) || Number(maxGuests) < 0) {
-      nextErrors.maxGuests = 'Enter a guest limit of zero or more.'
-    }
-    if (!Number.isInteger(Number(totalGuestLimit)) || Number(totalGuestLimit) < 0) {
-      nextErrors.totalGuestLimit = 'Enter a guest capacity of zero or more.'
-    }
-    for (const [key, value] of [
-      ['commonGuestFee', commonGuestFee],
-      ['childUnder6Fee', childUnder6Fee],
-      ['childAbove6Fee', childAbove6Fee],
-    ]) {
-      if (!Number.isFinite(Number(value)) || Number(value) < 0) {
-        nextErrors[key] = 'Enter a guest fee of zero or more.'
+    if (!isCompetition) {
+      if (!Number.isInteger(Number(maxGuests)) || Number(maxGuests) < 0) {
+        nextErrors.maxGuests = 'Enter a guest limit of zero or more.'
+      }
+      if (!Number.isInteger(Number(totalGuestLimit)) || Number(totalGuestLimit) < 0) {
+        nextErrors.totalGuestLimit = 'Enter a guest capacity of zero or more.'
+      }
+      for (const [key, value] of [
+        ['commonGuestFee', commonGuestFee],
+        ['childUnder6Fee', childUnder6Fee],
+        ['childAbove6Fee', childAbove6Fee],
+      ]) {
+        if (!Number.isFinite(Number(value)) || Number(value) < 0) {
+          nextErrors[key] = 'Enter a guest fee of zero or more.'
+        }
       }
     }
     if (values.seat_limit !== '' && (!Number.isInteger(Number(values.seat_limit)) || Number(values.seat_limit) <= 0)) {
@@ -503,16 +505,19 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
       const saved = event
         ? await updateEvent(event.id, payload)
         : await createEvent({ ...payload, created_by: user.id })
+      const savedGuestEnabled = isCompetition || guestEnabled
       await saveEventGuestSettings({
         eventId: saved.id,
-        isEnabled: guestEnabled,
-        maxGuestsPerParticipant: Number(maxGuests),
+        isEnabled: savedGuestEnabled,
+        maxGuestsPerParticipant: isCompetition
+          ? Math.max(Number(values.max_team_size || 1) - 1, 10)
+          : Number(maxGuests),
         totalGuestLimit: Number(totalGuestLimit),
         guestDistributionEnabled,
         relationshipFees: [
-          { relationship: 'common', guest_fee: Number(commonGuestFee), is_active: guestEnabled },
-          { relationship: 'child_under_6', guest_fee: Number(childUnder6Fee || 0), is_active: guestEnabled },
-          { relationship: 'child_above_6', guest_fee: Number(childAbove6Fee || 0), is_active: guestEnabled },
+          { relationship: 'common', guest_fee: Number(commonGuestFee), is_active: savedGuestEnabled },
+          { relationship: 'child_under_6', guest_fee: Number(childUnder6Fee || 0), is_active: savedGuestEnabled },
+          { relationship: 'child_above_6', guest_fee: Number(childAbove6Fee || 0), is_active: savedGuestEnabled },
         ],
       })
       if (!event) clearCreateEventDraft(formListingType)
@@ -619,38 +624,40 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
         })}
       </div>
 
-      <div className="admin-form-section">
-        <div className="admin-section-heading">
-          <div><h2>Guest &amp; Family Registration</h2><p>Configure family and guest admission for this event.</p></div>
-          <label className="check-option"><input type="checkbox" checked={guestEnabled} onChange={(changeEvent) => setGuestEnabled(changeEvent.target.checked)} /><span>Enable guest registration</span></label>
+      {!isCompetition && (
+        <div className="admin-form-section">
+          <div className="admin-section-heading">
+            <div><h2>Guest &amp; Family Registration</h2><p>Configure family and guest admission for this event.</p></div>
+            <label className="check-option"><input type="checkbox" checked={guestEnabled} onChange={(changeEvent) => setGuestEnabled(changeEvent.target.checked)} /><span>Enable guest registration</span></label>
+          </div>
+          {guestEnabled && (
+            <>
+              <div className="form-grid">
+                <label className="form-field"><span>Maximum guests per participant</span><input type="number" min="0" step="1" value={maxGuests} onChange={(changeEvent) => setMaxGuests(changeEvent.target.value)} />{errors.maxGuests && <small className="field-error">{errors.maxGuests}</small>}</label>
+                <label className="form-field"><span>Total guest admission limit</span><input type="number" min="0" step="1" value={totalGuestLimit} onChange={(changeEvent) => setTotalGuestLimit(changeEvent.target.value)} />{errors.totalGuestLimit && <small className="field-error">{errors.totalGuestLimit}</small>}</label>
+                <label className="check-option"><input type="checkbox" checked={guestDistributionEnabled} onChange={(changeEvent) => setGuestDistributionEnabled(changeEvent.target.checked)} /><span>Allow eligible guests to receive assigned distribution items</span></label>
+              </div>
+              <div className="form-grid">
+                <label className="form-field">
+                  <span>Common Guest Fee (BDT)</span>
+                  <input type="number" min="0" step="0.01" value={commonGuestFee} onChange={(changeEvent) => setCommonGuestFee(changeEvent.target.value)} aria-invalid={Boolean(errors.commonGuestFee)} />
+                  {errors.commonGuestFee && <small className="field-error">{errors.commonGuestFee}</small>}
+                </label>
+                <label className="form-field">
+                  <span>Child Under 6 Years Fee (BDT)</span>
+                  <input type="number" min="0" step="0.01" value={childUnder6Fee} onChange={(changeEvent) => setChildUnder6Fee(changeEvent.target.value)} aria-invalid={Boolean(errors.childUnder6Fee)} />
+                  {errors.childUnder6Fee && <small className="field-error">{errors.childUnder6Fee}</small>}
+                </label>
+                <label className="form-field">
+                  <span>Child Above 6 Years Fee (BDT)</span>
+                  <input type="number" min="0" step="0.01" value={childAbove6Fee} onChange={(changeEvent) => setChildAbove6Fee(changeEvent.target.value)} aria-invalid={Boolean(errors.childAbove6Fee)} />
+                  {errors.childAbove6Fee && <small className="field-error">{errors.childAbove6Fee}</small>}
+                </label>
+              </div>
+            </>
+          )}
         </div>
-        {guestEnabled && (
-          <>
-            <div className="form-grid">
-              <label className="form-field"><span>Maximum guests per participant</span><input type="number" min="0" step="1" value={maxGuests} onChange={(changeEvent) => setMaxGuests(changeEvent.target.value)} />{errors.maxGuests && <small className="field-error">{errors.maxGuests}</small>}</label>
-              <label className="form-field"><span>Total guest admission limit</span><input type="number" min="0" step="1" value={totalGuestLimit} onChange={(changeEvent) => setTotalGuestLimit(changeEvent.target.value)} />{errors.totalGuestLimit && <small className="field-error">{errors.totalGuestLimit}</small>}</label>
-              <label className="check-option"><input type="checkbox" checked={guestDistributionEnabled} onChange={(changeEvent) => setGuestDistributionEnabled(changeEvent.target.checked)} /><span>Allow eligible guests to receive assigned distribution items</span></label>
-            </div>
-            <div className="form-grid">
-              <label className="form-field">
-                <span>Common Guest Fee (BDT)</span>
-                <input type="number" min="0" step="0.01" value={commonGuestFee} onChange={(changeEvent) => setCommonGuestFee(changeEvent.target.value)} aria-invalid={Boolean(errors.commonGuestFee)} />
-                {errors.commonGuestFee && <small className="field-error">{errors.commonGuestFee}</small>}
-              </label>
-              <label className="form-field">
-                <span>Child Under 6 Years Fee (BDT)</span>
-                <input type="number" min="0" step="0.01" value={childUnder6Fee} onChange={(changeEvent) => setChildUnder6Fee(changeEvent.target.value)} aria-invalid={Boolean(errors.childUnder6Fee)} />
-                {errors.childUnder6Fee && <small className="field-error">{errors.childUnder6Fee}</small>}
-              </label>
-              <label className="form-field">
-                <span>Child Above 6 Years Fee (BDT)</span>
-                <input type="number" min="0" step="0.01" value={childAbove6Fee} onChange={(changeEvent) => setChildAbove6Fee(changeEvent.target.value)} aria-invalid={Boolean(errors.childAbove6Fee)} />
-                {errors.childAbove6Fee && <small className="field-error">{errors.childAbove6Fee}</small>}
-              </label>
-            </div>
-          </>
-        )}
-      </div>
+      )}
 
       <div className="admin-form-section">
         <div className="admin-section-heading"><div><h2>Additional registration fields</h2></div><button className="button button-outline button-small" type="button" onClick={addCustomField}>Add field</button></div>

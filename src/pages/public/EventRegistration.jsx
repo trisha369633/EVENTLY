@@ -156,7 +156,7 @@ function EventRegistration({ slug }) {
   }, [slug])
 
   useEffect(() => {
-    if (!event) return undefined
+    if (!event || event.listing_type === 'competition') return undefined
     let active = true
     getEventGuestSettings(event.id)
       .then((rows) => {

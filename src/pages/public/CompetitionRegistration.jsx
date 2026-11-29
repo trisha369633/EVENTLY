@@ -260,7 +260,10 @@ function CompetitionRegistration({ event, registrationCount }) {
         setSuccess(saved)
       }
     } catch (submitError) {
-      setError(submitError.message || 'Competition registration could not be completed.')
+      const message = submitError.message || 'Competition registration could not be completed.'
+      setError(message.toLowerCase().includes('guest registration is disabled for this event')
+        ? 'Team registration could not be completed because the competition registration settings are incomplete. Please contact the organizer.'
+        : message)
     } finally {
       setBusy(false)
     }
