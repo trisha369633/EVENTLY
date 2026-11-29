@@ -73,11 +73,12 @@ function AllRegistrations() {
         <>
           <div className="admin-table-wrap">
             <table className="admin-table registrations-table all-registrations-table">
-              <thead><tr><th>Participant</th><th>Type / identity</th><th>University</th><th>Department</th><th>Event</th><th>Registration date</th><th>Fee snapshot</th><th>Status</th></tr></thead>
+              <thead><tr><th>Participant</th><th>Type / identity</th><th>Team</th><th>University</th><th>Department</th><th>Event</th><th>Registration date</th><th>Fee snapshot</th><th>Status</th></tr></thead>
               <tbody>{registrations.map((registration) => (
                 <tr key={registration.id}>
                   <td><strong>{registration.full_name}</strong><small><a href={`mailto:${registration.email}`}>{registration.email}</a></small><small>{registration.phone}</small></td>
                   <td><span className="capitalize">{registration.participant_type}</span><small>{registration.identity_number || '—'}</small></td>
+                  <td>{registration.team_name || '—'}{registration.competition_members?.length > 0 && <details><summary>{registration.competition_members.length} teammate{registration.competition_members.length === 1 ? '' : 's'}</summary><ul>{registration.competition_members.map((member, index) => <li key={`${member.student_id}-${index}`}>{member.full_name} · {member.student_id} · {member.email}</li>)}</ul></details>}</td>
                   <td>{registration.institution_name}</td>
                   <td>{registration.department_name}</td>
                   <td>{registration.event?.title || 'Event unavailable'}</td>

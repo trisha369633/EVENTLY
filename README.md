@@ -25,13 +25,13 @@ In Supabase Auth URL Configuration, allow the app’s local and production `/log
 ## Routes
 
 - `/` — landing page
-- `/events` — searchable, filterable published events from Supabase
-- `/events/:slug` — published event details
-- `/events/:slug/register` — authenticated participant registration
+- `/events` — searchable, filterable published events and competitions from Supabase
+- `/events/:slug` — published event or competition details
+- `/events/:slug/register` — authenticated participant registration, with team and member registration for competitions
 - `/login` — email or student/employee ID sign-in
 - `/register` — Supabase Auth registration
 - `/dashboard` and `/dashboard/my-events` — participant registration dashboard with payment status, issued QR display, and ticket PDF download
-- `/admin`, `/admin/events`, `/admin/events/create`, `/admin/events/:id/edit`, `/admin/events/:id/preview`, `/admin/events/:id/registrations`, `/admin/registrations`, `/admin/organizations`, `/admin/settings`, `/admin/tickets`, `/admin/distributions` — super-admin panel
+- `/admin`, `/admin/events`, `/admin/events/create`, `/admin/competitions/create`, `/admin/events/:id/edit`, `/admin/events/:id/preview`, `/admin/events/:id/registrations`, `/admin/registrations`, `/admin/organizations`, `/admin/settings`, `/admin/tickets`, `/admin/distributions` — super-admin panel
 - `/admin/reports/registrations`, `/admin/reports/payments`, `/admin/reports/revenue`, `/admin/participants`, `/admin/reports/benefits`, `/admin/reports/volunteers` — Super Admin reporting center
 - `/admin/volunteer-management` — Super Admin user search, volunteer-role administration, event/item assignments, and activity
 - `/admin/payments` — super-admin manual-payment review
@@ -44,6 +44,8 @@ In Supabase Auth URL Configuration, allow the app’s local and production `/log
 - `/volunteer/history` — recent distribution history for currently authorized items
 
 Public pages use published Supabase event rows; no hardcoded sample events are used by the production routes.
+
+Competitions share the existing `events` table and retain the standard event lifecycle, manual-payment review, ticketing, and distribution workflows. Competition-specific configuration is stored in `listing_type`, `participation_mode`, team-size, fee-mode, team-fee, and rulebook fields. Team registration keeps the leader in the normal registration fields, records team name/member details on the registration, and sends teammates through the existing guest-registration pipeline so the database can issue teammate tickets.
 
 ## Phase 3 registration count and privacy helpers
 

@@ -20,6 +20,7 @@ function EventCard({ event, registrationCount }) {
           onError={() => setImageSource(fallbackImage)}
         />
         <span className="category-tag">{event.event_mode}</span>
+        {event.listing_type === 'competition' && <span className="category-tag competition-card-badge">Competition</span>}
       </a>
       <div className="event-card-body">
         <div className="event-card-status"><StatusBadge status={availability.state} /></div>

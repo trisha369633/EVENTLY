@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
+import CompetitionRegistration from './CompetitionRegistration.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { formatEventDateTime, formatFee, getRegistrationAvailability, normalizeCustomFields } from '../../lib/eventUtils.js'
 import { navigate } from '../../lib/navigation.js'
@@ -479,6 +480,7 @@ function EventRegistration({ slug }) {
   if (loading || authLoading || initialLookupsLoading) return <section className="container event-page-state" aria-live="polite"><p>Preparing your registration…</p></section>
   if (!event) return <section className="not-found container"><span className="eyebrow">EVENT NOT FOUND</span><h1>This event is unavailable.</h1><p>{error || 'Only published events can accept registrations.'}</p><a className="button button-outline" href="/events">Explore events</a></section>
   if (!roles.includes('participant')) return <section className="not-found container"><span className="eyebrow">PARTICIPANT ACCESS</span><h1>Registration is for participants.</h1><p>Sign in with a participant account to register for this event.</p><a className="button button-outline" href="/events">Back to events</a></section>
+  if (event.listing_type === 'competition') return <CompetitionRegistration event={event} registrationCount={counts?.[String(event.id)] ?? null} />
 
   if (success) {
     return (

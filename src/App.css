@@ -640,6 +640,11 @@
   left: 13px;
 }
 
+.event-card-image .competition-card-badge {
+  right: 13px;
+  left: auto;
+}
+
 .event-card-body {
   padding: 17px 17px 15px;
 }

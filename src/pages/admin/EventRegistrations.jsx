@@ -80,12 +80,13 @@ function EventRegistrations({ eventId }) {
           {visibleRegistrations.length === 0 ? <div className="empty-state"><h2>No registrations yet</h2><p>Registrations will appear here after participants sign up.</p></div> : (
             <div className="admin-table-wrap">
               <table className="admin-table registrations-table">
-                <thead><tr><th>Participant</th><th>Type / ID</th><th>University / Department</th><th>Fee</th><th>Status</th><th>Registered</th><th>Additional answers</th></tr></thead>
+                <thead><tr><th>Participant</th><th>Type / ID</th><th>Team</th><th>University / Department</th><th>Fee</th><th>Status</th><th>Registered</th><th>Additional answers</th></tr></thead>
                 <tbody>
                   {visibleRegistrations.map((registration) => (
                     <tr key={registration.id}>
                       <td><strong>{registration.full_name}</strong><small><a href={`mailto:${registration.email}`}>{registration.email}</a></small><small>{registration.phone}</small></td>
                       <td>{registration.participant_type}<small>{registration.identity_number}</small></td>
+                      <td>{registration.team_name || '—'}{registration.competition_members?.length > 0 && <details><summary>{registration.competition_members.length} teammate{registration.competition_members.length === 1 ? '' : 's'}</summary><ul>{registration.competition_members.map((member, index) => <li key={`${member.student_id}-${index}`}>{member.full_name} · {member.student_id} · {member.email}</li>)}</ul></details>}</td>
                       <td>{registration.institution_name}<small>{registration.department_name}</small></td>
                       <td>{formatFee(registration.fee_amount)}</td>
                       <td><StatusBadge status={registration.registration_status} /></td>

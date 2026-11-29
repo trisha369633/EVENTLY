@@ -16,6 +16,7 @@ const Register = lazy(() => import('./pages/auth/Register.jsx'))
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard.jsx'))
 const AdminEvents = lazy(() => import('./pages/admin/Events.jsx'))
 const CreateEvent = lazy(() => import('./pages/admin/CreateEvent.jsx'))
+const CreateCompetition = lazy(() => import('./pages/admin/CreateCompetition.jsx'))
 const EditEvent = lazy(() => import('./pages/admin/EditEvent.jsx'))
 const EventPreview = lazy(() => import('./pages/admin/EventPreview.jsx'))
 const EventRegistrations = lazy(() => import('./pages/admin/EventRegistrations.jsx'))
@@ -107,6 +108,8 @@ function App() {
     page = <AdminRoute><AdminEvents /></AdminRoute>
   } else if (path === '/admin/events/create') {
     page = <AdminRoute><CreateEvent /></AdminRoute>
+  } else if (path === '/admin/competitions/create') {
+    page = <AdminRoute><CreateCompetition /></AdminRoute>
   } else if (editEventMatch) {
     const eventId = decodeSegment(editEventMatch[1])
     page = <AdminRoute><EditEvent key={eventId} eventId={eventId} /></AdminRoute>

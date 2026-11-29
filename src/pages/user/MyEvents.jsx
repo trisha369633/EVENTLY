@@ -462,6 +462,7 @@ function MyEvents({ compact = false }) {
                         <span><small>Registration fee</small><strong>{formatFee(registration.fee_amount)}</strong></span>
                         <span><small>Registered</small><strong>{formatEventDate(registration.registered_at)}</strong></span>
                       </div>
+                      {registration.team_name && <div className="my-registration-meta"><span><small>Team name</small><strong>{registration.team_name}</strong></span></div>}
                       <div className="my-payment-status">
                         {payment?.transaction_id && <small>Transaction ID: {payment.transaction_id}</small>}
                         {payment?.submitted_at && <small>Submitted: {formatEventDateTime(payment.submitted_at)}</small>}
@@ -518,7 +519,9 @@ function MyEvents({ compact = false }) {
                               <div className="my-attendee-ticket" key={attendeeTicket.ticket_id}>
                                 <div className="attendee-ticket-identity">
                                   <strong>{attendeeTicket.attendee_name}</strong>
-                                  <span>{attendeeTicket.attendee_type === 'guest'
+                                  <span>{String(attendeeTicket.relationship || '').toLowerCase() === 'team member'
+                                    ? 'Team Member'
+                                    : attendeeTicket.attendee_type === 'guest'
                                     ? `Guest — ${attendeeTicket.relationship}`
                                     : 'Main Participant'}</span>
                                   <small>Ticket reference: {attendeeTicket.ticket_reference}</small>
@@ -575,7 +578,9 @@ function MyEvents({ compact = false }) {
                               <div className="attendee-benefits-heading">
                                 <div>
                                   <strong>{attendeeBenefits[0].attendee_name}</strong>
-                                  <small>{attendeeBenefits[0].attendee_type === 'guest'
+                                  <small>{String(attendeeBenefits[0].relationship || '').toLowerCase() === 'team member'
+                                    ? 'Team Member'
+                                    : attendeeBenefits[0].attendee_type === 'guest'
                                     ? `Guest — ${attendeeBenefits[0].relationship}`
                                     : 'Main Participant'}</small>
                                 </div>

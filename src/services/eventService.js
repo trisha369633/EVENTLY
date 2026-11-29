@@ -3,6 +3,7 @@ import { requireSuperAdmin } from './roleService.js'
 
 const EVENT_COLUMNS = [
   'id',
+  'listing_type',
   'title',
   'slug',
   'short_description',
@@ -19,6 +20,12 @@ const EVENT_COLUMNS = [
   'teacher_fee',
   'alumni_fee',
   'alumni_allowed',
+  'participation_mode',
+  'min_team_size',
+  'max_team_size',
+  'fee_mode',
+  'team_registration_fee',
+  'rulebook_url',
   'child_under_6_fee',
   'child_above_6_fee',
   'seat_limit',

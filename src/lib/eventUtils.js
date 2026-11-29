@@ -30,6 +30,10 @@ export function formatFee(value) {
 }
 
 export function getStartingFee(event) {
+  if (event.listing_type === 'competition') {
+    const fee = Number(event.fee_mode === 'per_team' ? event.team_registration_fee : event.student_fee)
+    return Number.isFinite(fee) ? fee : null
+  }
   const fees = [
     event.student_fee,
     event.teacher_fee,

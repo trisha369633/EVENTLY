@@ -12,11 +12,11 @@ import { listDepartments, listInstitutions } from '../../services/profileService
 
 const modes = ['offline', 'online', 'hybrid']
 const fieldTypes = ['text', 'textarea', 'number', 'select', 'checkbox']
-const createEventDraftStorageKey = 'evently:/admin/events/create:draft'
+const createEventDraftStorageKey = (listingType) => `evently:/admin/${listingType}s/create:draft`
 
-function readCreateEventDraft() {
+function readCreateEventDraft(listingType) {
   try {
-    const storedDraft = window.sessionStorage.getItem(createEventDraftStorageKey)
+    const storedDraft = window.sessionStorage.getItem(createEventDraftStorageKey(listingType))
     if (!storedDraft) return null
     const draft = JSON.parse(storedDraft)
     return draft && typeof draft === 'object' ? draft : null
@@ -26,17 +26,17 @@ function readCreateEventDraft() {
   }
 }
 
-function saveCreateEventDraft(draft) {
+function saveCreateEventDraft(listingType, draft) {
   try {
-    window.sessionStorage.setItem(createEventDraftStorageKey, JSON.stringify(draft))
+    window.sessionStorage.setItem(createEventDraftStorageKey(listingType), JSON.stringify(draft))
   } catch (error) {
     console.error('The create-event draft could not be saved.', error)
   }
 }
 
-function clearCreateEventDraft() {
+function clearCreateEventDraft(listingType) {
   try {
-    window.sessionStorage.removeItem(createEventDraftStorageKey)
+    window.sessionStorage.removeItem(createEventDraftStorageKey(listingType))
   } catch (error) {
     console.error('The create-event draft could not be cleared.', error)
   }
@@ -93,10 +93,27 @@ function initialValues(event) {
     teacher_fee: event?.teacher_fee ?? 0,
     alumni_fee: event?.alumni_fee ?? 0,
     alumni_allowed: event?.alumni_allowed ?? true,
+    listing_type: event?.listing_type || 'event',
+    participation_mode: event?.participation_mode || 'individual',
+    min_team_size: event?.min_team_size ?? 1,
+    max_team_size: event?.max_team_size ?? 5,
+    fee_mode: event?.fee_mode || 'per_member',
+    team_registration_fee: event?.team_registration_fee ?? 0,
+    rulebook_url: event?.rulebook_url || '',
     child_under_6_fee: Number(event?.child_under_6_fee ?? 0),
     child_above_6_fee: Number(event?.child_above_6_fee ?? 0),
     seat_limit: event?.seat_limit ?? '',
     status: event?.status || 'draft',
+  }
+}
+
+function normalizeCompetitionValues(values) {
+  if (values.participation_mode !== 'individual') return values
+  return {
+    ...values,
+    min_team_size: 1,
+    max_team_size: 1,
+    fee_mode: 'per_member',
   }
 }
 
@@ -156,11 +173,16 @@ function getCustomFieldPayload(fields) {
   })))
 }
 
-function EventForm({ event = null, onSaved }) {
+function EventForm({ event = null, listingType = 'event', onSaved }) {
   const { user } = useAuth()
+  const formListingType = event?.listing_type || listingType
+  const isCompetition = formListingType === 'competition'
   const statuses = event ? ['draft', 'published', 'cancelled', 'completed'] : ['draft', 'published']
-  const [savedDraft] = useState(() => event ? null : readCreateEventDraft())
-  const [values, setValues] = useState(() => ({ ...initialValues(event), ...savedDraft?.values }))
+  const [savedDraft] = useState(() => event ? null : readCreateEventDraft(formListingType))
+  const [values, setValues] = useState(() => {
+    const initial = { ...initialValues(event), ...savedDraft?.values, listing_type: formListingType }
+    return isCompetition ? normalizeCompetitionValues(initial) : initial
+  })
   const [paymentAccounts, setPaymentAccounts] = useState(() => (
     normalizePaymentAccounts(savedDraft?.paymentAccounts ?? event?.payment_accounts)
   ))
@@ -185,7 +207,7 @@ function EventForm({ event = null, onSaved }) {
 
   useEffect(() => {
     if (event) return
-    saveCreateEventDraft({
+    saveCreateEventDraft(formListingType, {
       values,
       paymentAccounts,
       customFields,
@@ -200,6 +222,7 @@ function EventForm({ event = null, onSaved }) {
     })
   }, [
     event,
+    formListingType,
     values,
     paymentAccounts,
     customFields,
@@ -257,8 +280,15 @@ function EventForm({ event = null, onSaved }) {
   }, [event?.id])
 
   const updateValue = (key, value) => {
-    setValues((current) => ({ ...current, [key]: value }))
-    setErrors((current) => ({ ...current, [key]: '' }))
+    setValues((current) => {
+      const updated = { ...current, [key]: value }
+      return isCompetition && key === 'participation_mode'
+        ? normalizeCompetitionValues(updated)
+        : updated
+    })
+    setErrors((current) => key === 'participation_mode' && isCompetition
+      ? { ...current, participation_mode: '', min_team_size: '', max_team_size: '', fee_mode: '', team_registration_fee: '' }
+      : { ...current, [key]: '' })
   }
 
   const updateAlumniAllowed = (allowed) => {
@@ -349,9 +379,35 @@ function EventForm({ event = null, onSaved }) {
     if (values.cover_image_url && !getSafeImageUrl(values.cover_image_url)) {
       nextErrors.cover_image_url = 'Enter an HTTP or HTTPS image URL.'
     }
-    for (const key of values.alumni_allowed
-      ? ['student_fee', 'teacher_fee', 'alumni_fee']
-      : ['student_fee', 'teacher_fee']) {
+    if (isCompetition) {
+      if (!['individual', 'team', 'both'].includes(values.participation_mode)) {
+        nextErrors.participation_mode = 'Select an available participation mode.'
+      }
+      if (values.participation_mode !== 'individual') {
+        if (!Number.isInteger(Number(values.min_team_size)) || Number(values.min_team_size) < 1) {
+          nextErrors.min_team_size = 'Minimum team size must be at least 1.'
+        }
+        if (!Number.isInteger(Number(values.max_team_size)) || Number(values.max_team_size) < Number(values.min_team_size)) {
+          nextErrors.max_team_size = 'Maximum team size must be at least the minimum team size.'
+        }
+        if (!['per_member', 'per_team'].includes(values.fee_mode)) {
+          nextErrors.fee_mode = 'Select how registration fees are calculated.'
+        }
+      }
+      if (values.fee_mode === 'per_team'
+        && (values.team_registration_fee === '' || !Number.isFinite(Number(values.team_registration_fee)) || Number(values.team_registration_fee) < 0)) {
+        nextErrors.team_registration_fee = 'Enter a team fee of zero or more.'
+      }
+      if (values.rulebook_url && !/^https?:\/\/\S+$/i.test(values.rulebook_url.trim())) {
+        nextErrors.rulebook_url = 'Enter an HTTP or HTTPS URL.'
+      }
+    }
+    const feeKeys = isCompetition
+      ? values.fee_mode === 'per_member' ? ['student_fee'] : []
+      : values.alumni_allowed
+        ? ['student_fee', 'teacher_fee', 'alumni_fee']
+        : ['student_fee', 'teacher_fee']
+    for (const key of feeKeys) {
       if (values[key] === '' || !Number.isFinite(Number(values[key])) || Number(values[key]) < 0) {
         nextErrors[key] = 'Enter a fee of zero or more.'
       }
@@ -408,6 +464,7 @@ function EventForm({ event = null, onSaved }) {
         ? values.status
         : submitEvent.nativeEvent.submitter?.value || 'draft'
       const payload = {
+        listing_type: formListingType,
         title: values.title.trim(),
         slug: values.slug.trim(),
         short_description: values.short_description.trim(),
@@ -422,10 +479,18 @@ function EventForm({ event = null, onSaved }) {
         event_start: new Date(values.event_start).toISOString(),
         event_end: new Date(values.event_end).toISOString(),
         registration_deadline: new Date(values.registration_deadline).toISOString(),
-        student_fee: Number(values.student_fee),
-        teacher_fee: Number(values.teacher_fee),
-        alumni_fee: values.alumni_allowed ? Number(values.alumni_fee) : 0,
-        alumni_allowed: values.alumni_allowed,
+        student_fee: isCompetition && values.fee_mode === 'per_team' ? 0 : Number(values.student_fee),
+        teacher_fee: isCompetition ? 0 : Number(values.teacher_fee),
+        alumni_fee: isCompetition ? 0 : values.alumni_allowed ? Number(values.alumni_fee) : 0,
+        alumni_allowed: isCompetition ? false : values.alumni_allowed,
+        ...(isCompetition ? {
+          participation_mode: values.participation_mode,
+          min_team_size: Number(values.min_team_size),
+          max_team_size: Number(values.max_team_size),
+          fee_mode: values.fee_mode,
+          team_registration_fee: values.fee_mode === 'per_team' ? Number(values.team_registration_fee) : 0,
+          rulebook_url: values.rulebook_url.trim() || null,
+        } : {}),
         child_under_6_fee: Number(childUnder6Fee || 0),
         child_above_6_fee: Number(childAbove6Fee || 0),
         seat_limit: values.seat_limit === '' ? null : Number(values.seat_limit),
@@ -450,7 +515,7 @@ function EventForm({ event = null, onSaved }) {
           { relationship: 'child_above_6', guest_fee: Number(childAbove6Fee || 0), is_active: guestEnabled },
         ],
       })
-      if (!event) clearCreateEventDraft()
+      if (!event) clearCreateEventDraft(formListingType)
       onSaved(saved)
     } catch (error) {
       setFormError(errorMessage(error))
@@ -465,13 +530,14 @@ function EventForm({ event = null, onSaved }) {
       {errors.submit && <div className="form-feedback" role="alert">{errors.submit}</div>}
       {loading && <p className="inline-notice" role="status">Loading institutions and departments…</p>}
       <div className="admin-form-section">
-        <h2>Event details</h2>
+        <h2>{isCompetition ? 'Competition details' : 'Event details'}</h2>
         <div className="form-grid">
           <label className="form-field"><span>Event title</span><input value={values.title} onChange={(event) => { updateValue('title', event.target.value); if (!slugTouched) updateValue('slug', slugify(event.target.value)) }} aria-invalid={Boolean(errors.title)} />{errors.title && <small className="field-error">{errors.title}</small>}</label>
           <label className="form-field"><span>URL slug</span><input value={values.slug} onChange={(event) => { setSlugTouched(true); updateValue('slug', slugify(event.target.value)) }} aria-invalid={Boolean(errors.slug)} />{errors.slug && <small className="field-error">{errors.slug}</small>}</label>
           <label className="form-field form-field-full"><span>Short description</span><textarea rows="2" value={values.short_description} onChange={(event) => updateValue('short_description', event.target.value)} maxLength="300" /></label>
           <label className="form-field form-field-full"><span>Full description</span><textarea rows="6" value={values.description} onChange={(event) => updateValue('description', event.target.value)} aria-invalid={Boolean(errors.description)} />{errors.description && <small className="field-error">{errors.description}</small>}</label>
           <label className="form-field form-field-full"><span>Cover image URL</span><input type="url" value={values.cover_image_url} onChange={(event) => updateValue('cover_image_url', event.target.value)} placeholder="https://…" />{errors.cover_image_url && <small className="field-error">{errors.cover_image_url}</small>}</label>
+          {isCompetition && <label className="form-field form-field-full"><span>Rulebook / problem statement URL <small className="optional-hint">(optional)</small></span><input type="url" value={values.rulebook_url} onChange={(event) => updateValue('rulebook_url', event.target.value)} placeholder="https://…" aria-invalid={Boolean(errors.rulebook_url)} />{errors.rulebook_url && <small className="field-error">{errors.rulebook_url}</small>}</label>}
         </div>
       </div>
 
@@ -481,20 +547,37 @@ function EventForm({ event = null, onSaved }) {
           <label className="form-field"><span>University</span><select value={values.institution_id} onChange={(event) => void handleInstitutionChange(event.target.value)} disabled={loading}><option value="">Select university</option>{institutions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select>{errors.institution_id && <small className="field-error">{errors.institution_id}</small>}</label>
           <label className="form-field"><span>Department</span><select value={values.department_id} onChange={(event) => updateValue('department_id', event.target.value)} disabled={!values.institution_id || loading}><option value="">University-wide / no department</option>{departments.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           <label className="form-field"><span>Venue</span><input value={values.venue} onChange={(event) => updateValue('venue', event.target.value)} aria-invalid={Boolean(errors.venue)} />{errors.venue && <small className="field-error">{errors.venue}</small>}</label>
-          <label className="form-field"><span>Event mode</span><select value={values.event_mode} onChange={(event) => updateValue('event_mode', event.target.value)}>{modes.map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}</select></label>
+          <label className="form-field"><span>{isCompetition ? 'Mode' : 'Event mode'}</span><select value={values.event_mode} onChange={(event) => updateValue('event_mode', event.target.value)}>{(isCompetition ? modes.filter((item) => item !== 'hybrid') : modes).map((item) => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}</select></label>
           <label className="form-field"><span>Event start</span><input type="datetime-local" value={values.event_start} onChange={(event) => updateValue('event_start', event.target.value)} aria-invalid={Boolean(errors.event_start)} />{errors.event_start && <small className="field-error">{errors.event_start}</small>}</label>
           <label className="form-field"><span>Event end</span><input type="datetime-local" value={values.event_end} onChange={(event) => updateValue('event_end', event.target.value)} aria-invalid={Boolean(errors.event_end)} />{errors.event_end && <small className="field-error">{errors.event_end}</small>}</label>
           <label className="form-field"><span>Registration deadline</span><input type="datetime-local" value={values.registration_deadline} onChange={(event) => updateValue('registration_deadline', event.target.value)} aria-invalid={Boolean(errors.registration_deadline)} />{errors.registration_deadline && <small className="field-error">{errors.registration_deadline}</small>}</label>
         </div>
       </div>
 
+      {isCompetition && (
+        <div className="admin-form-section">
+          <h2>Competition setup</h2>
+          <div className="form-grid">
+            <label className="form-field"><span>Participation mode</span><select value={values.participation_mode} onChange={(event) => updateValue('participation_mode', event.target.value)} aria-invalid={Boolean(errors.participation_mode)}><option value="individual">Individual</option><option value="team">Team</option><option value="both">Individual or team</option></select>{errors.participation_mode && <small className="field-error">{errors.participation_mode}</small>}</label>
+            {values.participation_mode !== 'individual' && <>
+              <label className="form-field"><span>Minimum team size (including leader)</span><input type="number" min="1" step="1" value={values.min_team_size} onChange={(event) => updateValue('min_team_size', event.target.value)} aria-invalid={Boolean(errors.min_team_size)} />{errors.min_team_size && <small className="field-error">{errors.min_team_size}</small>}</label>
+              <label className="form-field"><span>Maximum team size (including leader)</span><input type="number" min="1" step="1" value={values.max_team_size} onChange={(event) => updateValue('max_team_size', event.target.value)} aria-invalid={Boolean(errors.max_team_size)} />{errors.max_team_size && <small className="field-error">{errors.max_team_size}</small>}</label>
+              <label className="form-field"><span>Fee calculation</span><select value={values.fee_mode} onChange={(event) => updateValue('fee_mode', event.target.value)} aria-invalid={Boolean(errors.fee_mode)}><option value="per_member">Per member</option><option value="per_team">Per team</option></select>{errors.fee_mode && <small className="field-error">{errors.fee_mode}</small>}</label>
+            </>}
+          </div>
+        </div>
+      )}
+
       <div className="admin-form-section">
-        <h2>Fees and capacity</h2>
+        <h2>{isCompetition ? 'Registration fees and capacity' : 'Fees and capacity'}</h2>
         <div className="form-grid">
-          <label className="form-field"><span>Student registration fee</span><input type="number" min="0" step="0.01" value={values.student_fee} onChange={(changeEvent) => updateValue('student_fee', changeEvent.target.value)} aria-invalid={Boolean(errors.student_fee)} />{errors.student_fee && <small className="field-error">{errors.student_fee}</small>}</label>
-          <label className="form-field"><span>Teacher registration fee</span><input type="number" min="0" step="0.01" value={values.teacher_fee} onChange={(changeEvent) => updateValue('teacher_fee', changeEvent.target.value)} aria-invalid={Boolean(errors.teacher_fee)} />{errors.teacher_fee && <small className="field-error">{errors.teacher_fee}</small>}</label>
-          <label className="form-field"><span>Alumni registration fee</span><input type="number" min="0" step="0.01" value={values.alumni_fee} onChange={(changeEvent) => updateValue('alumni_fee', changeEvent.target.value)} disabled={!values.alumni_allowed} aria-invalid={Boolean(errors.alumni_fee)} />{!values.alumni_allowed && <small className="optional-hint">Saved as 0 while alumni registration is not allowed.</small>}{errors.alumni_fee && <small className="field-error">{errors.alumni_fee}</small>}</label>
-          <label className="form-field"><span>Alumni registration</span><select value={values.alumni_allowed ? 'allowed' : 'not_allowed'} onChange={(changeEvent) => updateAlumniAllowed(changeEvent.target.value === 'allowed')}><option value="allowed">Allowed</option><option value="not_allowed">Not Allowed</option></select></label>
+          {(!isCompetition || values.fee_mode === 'per_member') && <label className="form-field"><span>{isCompetition ? values.participation_mode === 'individual' ? 'Individual registration fee (per person)' : 'Registration fee per member' : 'Student registration fee'}</span><input type="number" min="0" step="0.01" value={values.student_fee} onChange={(changeEvent) => updateValue('student_fee', changeEvent.target.value)} aria-invalid={Boolean(errors.student_fee)} />{errors.student_fee && <small className="field-error">{errors.student_fee}</small>}</label>}
+          {!isCompetition && <>
+            <label className="form-field"><span>Teacher registration fee</span><input type="number" min="0" step="0.01" value={values.teacher_fee} onChange={(changeEvent) => updateValue('teacher_fee', changeEvent.target.value)} aria-invalid={Boolean(errors.teacher_fee)} />{errors.teacher_fee && <small className="field-error">{errors.teacher_fee}</small>}</label>
+            <label className="form-field"><span>Alumni registration fee</span><input type="number" min="0" step="0.01" value={values.alumni_fee} onChange={(changeEvent) => updateValue('alumni_fee', changeEvent.target.value)} disabled={!values.alumni_allowed} aria-invalid={Boolean(errors.alumni_fee)} />{!values.alumni_allowed && <small className="optional-hint">Saved as 0 while alumni registration is not allowed.</small>}{errors.alumni_fee && <small className="field-error">{errors.alumni_fee}</small>}</label>
+            <label className="form-field"><span>Alumni registration</span><select value={values.alumni_allowed ? 'allowed' : 'not_allowed'} onChange={(changeEvent) => updateAlumniAllowed(changeEvent.target.value === 'allowed')}><option value="allowed">Allowed</option><option value="not_allowed">Not Allowed</option></select></label>
+          </>}
+          {isCompetition && values.fee_mode === 'per_team' && <label className="form-field"><span>Team registration fee</span><input type="number" min="0" step="0.01" value={values.team_registration_fee} onChange={(event) => updateValue('team_registration_fee', event.target.value)} aria-invalid={Boolean(errors.team_registration_fee)} />{errors.team_registration_fee && <small className="field-error">{errors.team_registration_fee}</small>}</label>}
           <label className="form-field"><span>Maximum seat limit <small className="optional-hint">(optional)</small></span><input type="number" min="1" step="1" value={values.seat_limit} onChange={(event) => updateValue('seat_limit', event.target.value)} aria-invalid={Boolean(errors.seat_limit)} />{errors.seat_limit && <small className="field-error">{errors.seat_limit}</small>}</label>
           {event && <label className="form-field"><span>Event status</span><select value={values.status} onChange={(changeEvent) => updateValue('status', changeEvent.target.value)}>{statuses.map((status) => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}</select></label>}
         </div>
@@ -589,10 +672,10 @@ function EventForm({ event = null, onSaved }) {
 
       <div className="admin-form-actions">
         {event
-          ? <button className="button button-primary" type="submit" disabled={busy || loading}>{busy ? 'Saving event…' : 'Save changes'}</button>
+          ? <button className="button button-primary" type="submit" disabled={busy || loading}>{busy ? 'Saving…' : 'Save changes'}</button>
           : <>
-            <button className="button button-outline" type="submit" value="draft" disabled={busy || loading}>{busy ? 'Saving event…' : 'Save as draft'}</button>
-            <button className="button button-primary" type="submit" value="published" disabled={busy || loading}>{busy ? 'Saving event…' : 'Publish event'}</button>
+            <button className="button button-outline" type="submit" value="draft" disabled={busy || loading}>{busy ? 'Saving…' : 'Save as draft'}</button>
+            <button className="button button-primary" type="submit" value="published" disabled={busy || loading}>{busy ? 'Saving…' : 'Publish event'}</button>
           </>}
       </div>
     </form>

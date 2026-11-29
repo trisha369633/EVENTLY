@@ -84,7 +84,8 @@ function TicketScanner({
       const selectedItems = assignedItems.filter((item) => (
         selectedItemIds.some((itemId) => String(itemId) === String(item.item_id))
       ))
-      const isGuest = String(resolvedTicket?.attendee_type || '').toLowerCase() === 'guest'
+      const isTeamMember = String(resolvedTicket?.relationship || '').trim().toLowerCase() === 'team member'
+      const isGuest = String(resolvedTicket?.attendee_type || '').toLowerCase() === 'guest' && !isTeamMember
       const notApplicableItems = isGuest
         ? selectedItems.filter((item) => resolvedTicket?.guest_eligible === false || item.guest_eligible === false)
         : []

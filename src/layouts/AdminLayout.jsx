@@ -7,6 +7,7 @@ function AdminLayout({ children }) {
   const links = [
     { href: '/admin', label: 'Overview', active: path === '/admin' },
     { href: '/admin/events/create', label: 'Create Event', active: path === '/admin/events/create' },
+    { href: '/admin/competitions/create', label: 'Create Competition', active: path === '/admin/competitions/create' },
     { href: '/admin/events', label: 'Manage Events', active: path === '/admin/events' || (/^\/admin\/events\/[^/]+/.test(path) && path !== '/admin/events/create') },
     { href: '/admin/payments', label: 'Payment Management', active: path === '/admin/payments' },
     { href: '/admin/volunteer-management', label: 'Volunteer Assign', active: path === '/admin/volunteer-management' },

@@ -3,7 +3,7 @@ import fallbackImage from '../../assets/hero.png'
 import Icon from '../../components/Icon.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { useAuth } from '../../context/useAuth.js'
-import { formatEventDateTime, formatFee, getRegistrationAvailability, getStartingFee } from '../../lib/eventUtils.js'
+import { formatEventDateTime, formatFee, getRegistrationAvailability, getSafeImageUrl, getStartingFee } from '../../lib/eventUtils.js'
 import { getEventGuestSettings, getOwnRegisteredEventBySlug, getPublishedEventBySlug, getPublicRegistrationCounts } from '../../services/eventService.js'
 import { getRegistrationByEvent } from '../../services/registrationService.js'
 
@@ -129,6 +129,7 @@ function EventDetails({ slug }) {
           <a className="back-link" href="/events"><span aria-hidden="true">←</span> All events</a>
           <div className="detail-cover-title">
             <span className="category-tag category-tag-light">{event.event_mode}</span>
+            {event.listing_type === 'competition' && <span className="category-tag category-tag-light">Competition</span>}
             <h1>{event.title}</h1>
             <p>{event.department_name ? `${event.department_name} · ` : ''}{event.institution_name}</p>
           </div>
@@ -146,7 +147,7 @@ function EventDetails({ slug }) {
             <p>{event.short_description}</p>
           </div>
           <section className="detail-section">
-            <h2>About the event</h2>
+            <h2>{event.listing_type === 'competition' ? 'About the competition' : 'About the event'}</h2>
             <p>{event.description}</p>
           </section>
           <section className="detail-section">
@@ -155,6 +156,12 @@ function EventDetails({ slug }) {
               <div><dt>University</dt><dd>{event.institution_name}</dd></div>
               {event.department_name && <div><dt>Department</dt><dd>{event.department_name}</dd></div>}
               <div><dt>Mode</dt><dd>{event.event_mode}</dd></div>
+              {event.listing_type === 'competition' && <>
+                <div><dt>Participation</dt><dd>{event.participation_mode === 'both' ? 'Individual or team' : event.participation_mode}</dd></div>
+                {event.participation_mode !== 'individual' && <div><dt>Team size</dt><dd>{event.min_team_size}–{event.max_team_size} members</dd></div>}
+                <div><dt>Fee calculation</dt><dd>{event.fee_mode === 'per_team' ? 'Per team' : 'Per member'}</dd></div>
+                {getSafeImageUrl(event.rulebook_url) && <div><dt>Competition rules</dt><dd><a href={getSafeImageUrl(event.rulebook_url)} target="_blank" rel="noreferrer">Rulebook / problem statement</a></dd></div>}
+              </>}
               <div><dt>Venue</dt><dd>{event.venue}</dd></div>
               <div><dt>Starts</dt><dd>{formatEventDateTime(event.event_start)}</dd></div>
               <div><dt>Ends</dt><dd>{formatEventDateTime(event.event_end)}</dd></div>
@@ -163,10 +170,16 @@ function EventDetails({ slug }) {
           <section className="detail-section">
             <h2>Registration fees</h2>
             <dl className="event-info-list">
-              <div><dt>Student</dt><dd>{formatFee(event.student_fee)}</dd></div>
-              <div><dt>Teacher</dt><dd>{formatFee(event.teacher_fee)}</dd></div>
-              {event.alumni_allowed !== false && <div><dt>Alumni</dt><dd>{formatFee(event.alumni_fee)}</dd></div>}
-              {guestRegistrationEnabled && (
+              {event.listing_type === 'competition'
+                ? event.fee_mode === 'per_team'
+                  ? <div><dt>Team registration</dt><dd>{formatFee(event.team_registration_fee)}</dd></div>
+                  : <div><dt>Student</dt><dd>{formatFee(event.student_fee)}</dd></div>
+                : <>
+                  <div><dt>Student</dt><dd>{formatFee(event.student_fee)}</dd></div>
+                  <div><dt>Teacher</dt><dd>{formatFee(event.teacher_fee)}</dd></div>
+                  {event.alumni_allowed !== false && <div><dt>Alumni</dt><dd>{formatFee(event.alumni_fee)}</dd></div>}
+                </>}
+              {event.listing_type !== 'competition' && guestRegistrationEnabled && (
                 <>
                   <div><dt>Child guest — under 6 years</dt><dd>{formatFee(Number(event.child_under_6_fee || 0))}</dd></div>
                   <div><dt>Child guest — above 6 years</dt><dd>{formatFee(Number(event.child_above_6_fee || 0))}</dd></div>
@@ -174,8 +187,10 @@ function EventDetails({ slug }) {
               )}
             </dl>
             {guestSettingsError && <p className="detail-muted" role="status">Guest fee information is temporarily unavailable.</p>}
-            {event.alumni_allowed === false && <p className="detail-muted">Registration is open to Students and Teachers only.</p>}
-            <p className="detail-muted">The registration fee depends on participant type. If the selected fee is greater than zero, manual payment follows sign-up.</p>
+            {event.listing_type !== 'competition' && event.alumni_allowed === false && <p className="detail-muted">Registration is open to Students and Teachers only.</p>}
+            <p className="detail-muted">{event.listing_type === 'competition'
+              ? `Competition fees are charged ${event.fee_mode === 'per_team' ? 'per team' : 'per student'}. Manual payment follows registration when the total is greater than zero.`
+              : 'The registration fee depends on participant type. If the selected fee is greater than zero, manual payment follows sign-up.'}</p>
           </section>
         </article>
 

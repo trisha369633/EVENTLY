@@ -6,6 +6,8 @@ import { getPlatformRoles, requireSuperAdmin } from './roleService.js'
 const REGISTRATION_COLUMNS = [
   'id',
   'event_id',
+  'team_name',
+  'competition_members',
   'user_id',
   'full_name',
   'email',
@@ -23,6 +25,8 @@ const REGISTRATION_COLUMNS = [
 const ADMIN_REGISTRATION_COLUMNS = [
   'id',
   'event_id',
+  'team_name',
+  'competition_members',
   'full_name',
   'email',
   'phone',
@@ -72,7 +76,11 @@ async function getCurrentUserId() {
 }
 
 export async function registerForEvent(registrationData) {
-  await getCurrentUserId()
+  const userId = await getCurrentUserId()
+  if (registrationData.competition
+    && (!Number.isFinite(Number(registrationData.fee_amount)) || Number(registrationData.fee_amount) < 0)) {
+    throw new Error('The competition fee could not be calculated.')
+  }
   const { data, error } = await getSupabaseClient().rpc('register_event_with_guests', {
     p_event_id: Number(registrationData.event_id),
     p_full_name: registrationData.full_name.trim(),
@@ -88,6 +96,29 @@ export async function registerForEvent(registrationData) {
   if (error) throw error
   const registration = Array.isArray(data) ? data[0] : data
   if (!registration) throw new Error('The database did not confirm the registration.')
+  if (registrationData.competition) {
+    const members = registrationData.competition_members || []
+    const { data: updatedRegistration, error: updateError } = await getSupabaseClient()
+      .from('event_registrations')
+      .update({
+        team_name: registrationData.team_name || null,
+        competition_members: members,
+      })
+      .eq('id', registration.id)
+      .eq('user_id', userId)
+      .select(REGISTRATION_COLUMNS)
+      .single()
+    if (updateError) {
+      const error = new Error(
+        `Registration ${registration.id} was created, but competition details could not be saved: ${updateError.message}`,
+        { cause: updateError },
+      )
+      error.registrationId = registration.id
+      error.registrationStage = 'competition_details'
+      throw error
+    }
+    return updatedRegistration
+  }
   return registration
 }
 
