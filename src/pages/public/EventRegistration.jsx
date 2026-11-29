@@ -529,9 +529,6 @@ function EventRegistration({ slug }) {
   ))
   const guestFeeTotal = selectedGuestFees.reduce((total, fee) => total + Number(fee), 0)
   const grandTotal = (Number(participantFee) || 0) + guestFeeTotal
-  const paymentAccounts = Array.isArray(event.payment_accounts)
-    ? event.payment_accounts.filter((account) => account && String(account.number || '').trim())
-    : []
 
   if (step === 2) {
     return (

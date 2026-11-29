@@ -29,6 +29,51 @@ export function formatFee(value) {
   return amount === 0 ? 'Free' : `৳${amount.toLocaleString('en-BD')}`
 }
 
+export function calculateCompetitionFee(event, teamMemberCount = 0) {
+  const fee = event?.fee_mode === 'per_team'
+    ? Number(event.team_registration_fee) || 0
+    : (Number(event?.student_fee) || 0) * (Math.max(0, Number(teamMemberCount) || 0) + 1)
+  return Math.round(fee * 100) / 100
+}
+
+export function createEmptyCompetitionMember() {
+  return {
+    full_name: '',
+    student_id: '',
+    university: '',
+    department: '',
+    email: '',
+    phone: '',
+    participant_type: 'student',
+  }
+}
+
+export function normalizeCompetitionMembers(members) {
+  if (!Array.isArray(members)) return []
+  return members
+    .filter((member) => member && typeof member === 'object' && !Array.isArray(member))
+    .map((member) => ({
+      ...createEmptyCompetitionMember(),
+      ...member,
+      full_name: String(member.full_name || ''),
+      student_id: String(member.student_id || ''),
+      university: String(member.university || ''),
+      department: String(member.department || ''),
+      email: String(member.email || ''),
+      phone: String(member.phone || ''),
+      participant_type: String(member.participant_type || 'student'),
+    }))
+}
+
+export function normalizePaymentAccounts(accounts, { includeEmpty = false } = {}) {
+  if (!Array.isArray(accounts)) return []
+  const normalized = accounts.map((account) => ({
+    number: String(account?.number ?? ''),
+    note: String(account?.note ?? ''),
+  }))
+  return includeEmpty ? normalized : normalized.filter((account) => account.number.trim())
+}
+
 export function getStartingFee(event) {
   if (event.listing_type === 'competition') {
     const fee = Number(event.fee_mode === 'per_team' ? event.team_registration_fee : event.student_fee)

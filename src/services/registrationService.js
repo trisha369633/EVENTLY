@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase.js'
+import { normalizeCompetitionMembers } from '../lib/eventUtils.js'
 import { getAdminEventsByIds } from './eventService.js'
 import { getAdminOrganizationLabels } from './profileService.js'
 import { getPlatformRoles, requireSuperAdmin } from './roleService.js'
@@ -76,11 +77,21 @@ async function getCurrentUserId() {
 }
 
 export async function registerForEvent(registrationData) {
+  if (registrationData.competition && registrationData.registration_id) {
+    return updateMyCompetitionRegistration(registrationData)
+  }
   const userId = await getCurrentUserId()
   if (registrationData.competition
     && (!Number.isFinite(Number(registrationData.fee_amount)) || Number(registrationData.fee_amount) < 0)) {
     throw new Error('The competition fee could not be calculated.')
   }
+  const competitionMembers = normalizeCompetitionMembers(registrationData.competition_members)
+  const guests = registrationData.competition
+    ? competitionMembers.map((member) => ({
+        full_name: String(member.full_name || '').trim(),
+        relationship: 'team_member',
+      }))
+    : registrationData.guests || []
   const { data, error } = await getSupabaseClient().rpc('register_event_with_guests', {
     p_event_id: Number(registrationData.event_id),
     p_full_name: registrationData.full_name.trim(),
@@ -91,27 +102,33 @@ export async function registerForEvent(registrationData) {
     p_department_id: registrationData.department_id ? Number(registrationData.department_id) : null,
     p_identity_number: registrationData.identity_number.trim(),
     p_form_answers: registrationData.form_answers || {},
-    p_guests: registrationData.guests || [],
+    p_guests: guests,
   })
   if (error) throw error
   const registration = Array.isArray(data) ? data[0] : data
   if (!registration) throw new Error('The database did not confirm the registration.')
   if (registrationData.competition) {
-    const members = registrationData.competition_members || []
     const { data: updatedRegistration, error: updateError } = await getSupabaseClient()
       .from('event_registrations')
       .update({
         team_name: registrationData.team_name || null,
-        competition_members: members,
+        competition_members: competitionMembers,
       })
       .eq('id', registration.id)
       .eq('user_id', userId)
-      .select(REGISTRATION_COLUMNS)
-      .single()
-    if (updateError) {
+      .select('*')
+      .maybeSingle()
+    if (updateError || !updatedRegistration) {
+      const cause = updateError || new Error('No matching registration row was updated.')
+      if (!updateError) {
+        console.error('Competition details were not saved because the registration row was not returned.', {
+          registrationId: registration.id,
+          userId,
+        })
+      }
       const error = new Error(
-        `Registration ${registration.id} was created, but competition details could not be saved: ${updateError.message}`,
-        { cause: updateError },
+        `Registration ${registration.id} was created, but competition details could not be saved: ${cause.message}`,
+        { cause },
       )
       error.registrationId = registration.id
       error.registrationStage = 'competition_details'
@@ -120,6 +137,66 @@ export async function registerForEvent(registrationData) {
     return updatedRegistration
   }
   return registration
+}
+
+export async function updateMyCompetitionRegistration(registrationData) {
+  const userId = await getCurrentUserId()
+  const registrationId = Number(registrationData.registration_id)
+  const eventId = Number(registrationData.event_id)
+  const feeAmount = Number(registrationData.fee_amount)
+  if (!Number.isSafeInteger(registrationId) || registrationId <= 0) {
+    throw new Error('The competition registration could not be identified.')
+  }
+  if (!Number.isSafeInteger(eventId) || eventId <= 0) {
+    throw new Error('The competition could not be identified.')
+  }
+  if (!Number.isFinite(feeAmount) || feeAmount < 0) {
+    throw new Error('The competition fee could not be calculated.')
+  }
+
+  const client = getSupabaseClient()
+  const competitionMembers = normalizeCompetitionMembers(registrationData.competition_members)
+  const { data: paymentRows, error: paymentError } = await client
+    .from('event_payment_submissions')
+    .select('id')
+    .eq('registration_id', registrationId)
+    .limit(1)
+  if (paymentError) throw paymentError
+  if (paymentRows?.length) {
+    throw new Error('Competition details can no longer be edited after payment proof is submitted.')
+  }
+
+  const { data, error } = await client
+    .from('event_registrations')
+    .update({
+      full_name: registrationData.full_name.trim(),
+      email: registrationData.email.trim().toLowerCase(),
+      phone: registrationData.phone.trim(),
+      participant_type: registrationData.participant_type,
+      institution_id: Number(registrationData.institution_id),
+      department_id: registrationData.department_id ? Number(registrationData.department_id) : null,
+      identity_number: registrationData.identity_number.trim(),
+      form_answers: registrationData.form_answers || {},
+      team_name: registrationData.team_name || null,
+      competition_members: competitionMembers,
+      fee_amount: feeAmount,
+    })
+    .eq('id', registrationId)
+    .eq('event_id', eventId)
+    .eq('user_id', userId)
+    .eq('registration_status', 'registered')
+    .select('*')
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) {
+    console.error('Competition details were not saved because the registration row was not returned.', {
+      registrationId,
+      userId,
+    })
+    throw new Error('The competition registration could not be updated. Refresh and try again.')
+  }
+  return data
 }
 
 export async function completeEventRegistration(registrationData) {
@@ -197,6 +274,53 @@ export async function getMyRegistrations() {
 
   if (error) throw error
   return data || []
+}
+
+export async function getMyCompetitionRegistrationDetails(registrationId) {
+  const userId = await getCurrentUserId()
+  const { data, error } = await getSupabaseClient()
+    .from('event_registrations')
+    .select('team_name, competition_members, fee_amount')
+    .eq('id', registrationId)
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) throw new Error('The competition team details could not be found for this registration.')
+  return data
+}
+
+export async function getMyCompetitionRegistration({ registrationId, eventId }) {
+  const userId = await getCurrentUserId()
+  let query = getSupabaseClient()
+    .from('event_registrations')
+    .select(REGISTRATION_COLUMNS)
+    .eq('user_id', userId)
+
+  if (registrationId) query = query.eq('id', Number(registrationId))
+  if (eventId) query = query.eq('event_id', Number(eventId))
+
+  const { data, error } = await query.maybeSingle()
+  if (error) throw error
+  return data || null
+}
+
+export async function syncMyCompetitionRegistrationFee(registrationId, feeAmount) {
+  const userId = await getCurrentUserId()
+  const amount = Number(feeAmount)
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error('The competition fee could not be calculated.')
+  }
+  const { data, error } = await getSupabaseClient()
+    .from('event_registrations')
+    .update({ fee_amount: amount })
+    .eq('id', Number(registrationId))
+    .eq('user_id', userId)
+    .select('id, fee_amount')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('The competition fee could not be updated.')
+  return Number(data.fee_amount)
 }
 
 export async function getMyRegisteredEventDetails() {

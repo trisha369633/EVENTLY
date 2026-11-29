@@ -254,11 +254,18 @@ function MyEvents({ compact = false }) {
         if (publicEventsResult.status === 'fulfilled') {
           const byId = new Map(publicEventsResult.value.map((event) => [String(event.id), event]))
           items.forEach((registration) => {
-            if (!eventMap[String(registration.id)] && byId.has(String(registration.event_id))) {
-              const event = byId.get(String(registration.event_id))
+            const event = byId.get(String(registration.event_id))
+            if (eventMap[String(registration.id)] && event) {
+              eventMap[String(registration.id)] = {
+                ...eventMap[String(registration.id)],
+                listing_type: eventMap[String(registration.id)].listing_type || event.listing_type,
+                slug: eventMap[String(registration.id)].slug || event.slug,
+              }
+            } else if (event) {
               eventMap[String(registration.id)] = {
                 registration_id: registration.id,
                 event_id: event.id,
+                listing_type: event.listing_type,
                 title: event.title,
                 slug: event.slug,
                 cover_image_url: event.cover_image_url,
@@ -410,20 +417,33 @@ function MyEvents({ compact = false }) {
                 const title = event?.title || 'Event details unavailable'
                 const hasPublicDetail = event?.slug && event.event_status === 'published'
                 const isPaid = Number(registration.fee_amount) > 0
-                const paymentApproved = !isPaid || payment?.payment_status === 'approved'
-                const canViewRegistration = registration.registration_status === 'registered' && paymentApproved
                 const eventUnavailable = ['cancelled', 'completed'].includes(event?.event_status)
                 const attendeeHasMainTicket = attendeeTickets.some((item) => item.attendee_type === 'participant')
-                const summaryStatus = registration.registration_status !== 'registered'
+                const registrationStatus = String(registration.registration_status || '').toLowerCase()
+                const summaryStatus = registrationStatus === 'cancelled'
                   ? 'Cancelled'
-                  : !isPaid || payment?.payment_status === 'approved'
-                    ? 'Approved'
-                    : payment?.payment_status === 'rejected'
-                      ? 'Rejected'
-                      : 'Pending'
+                  : registrationStatus !== 'registered'
+                    ? registrationStatus ? registrationStatus[0].toUpperCase() + registrationStatus.slice(1) : 'Status unavailable'
+                    : !isPaid || payment?.payment_status === 'approved'
+                      ? 'Confirmed'
+                      : payment?.payment_status === 'pending'
+                        ? 'Under Review'
+                        : payment?.payment_status === 'rejected'
+                          ? 'Payment Rejected'
+                          : 'Pending Payment'
+                const summaryStatusTone = summaryStatus === 'Confirmed'
+                  ? 'approved'
+                  : summaryStatus === 'Cancelled'
+                    ? 'cancelled'
+                    : summaryStatus === 'Payment Rejected'
+                      ? 'rejected'
+                      : 'pending'
                 const receiptHref = payment?.payment_status === 'approved' && payment.receipt_number
                   ? `/payments/receipt/${registration.id}/${payment.id}`
                   : ''
+                const paymentHref = event?.listing_type === 'competition' && event?.slug && !payment
+                  ? `/events/${encodeURIComponent(event.slug)}/register?registrationId=${encodeURIComponent(registration.id)}&step=payment`
+                  : `/payments/${registration.id}`
                 return (
                   <article className="my-registration-card" key={registration.id}>
                     <a className="my-registration-image" href={hasPublicDetail ? `/events/${encodeURIComponent(event.slug)}` : undefined} aria-label={hasPublicDetail ? `View ${title}` : title}>
@@ -432,16 +452,19 @@ function MyEvents({ compact = false }) {
                     <div className="my-registration-summary">
                       <div className="my-registration-title"><h2>{title}</h2></div>
                       <p>{event ? `${formatEventDateTime(event.event_start)} · ${event.venue}` : 'The event is no longer visible under current event access settings.'}</p>
+                      <div className="my-registration-meta">
+                        <span><small>Registration fee</small><strong>{formatFee(registration.fee_amount)}</strong></span>
+                        {registration.team_name && <span><small>Team name</small><strong>{registration.team_name}</strong></span>}
+                      </div>
                     </div>
                     <div className="my-registration-action">
-                      <span className={`registration-summary-status is-${summaryStatus.toLowerCase()}`}>{summaryStatus}</span>
-                      {canViewRegistration
-                        ? <button className="button button-primary button-small" type="button" onClick={() => setSelectedRegistrationId(String(registration.id))}>View</button>
-                        : registration.registration_status === 'registered' && isPaid && payment?.payment_status === 'rejected' && !eventUnavailable
-                          ? <a className="button button-outline button-small" href={`/payments/${registration.id}`}>Resubmit</a>
-                          : registration.registration_status === 'registered' && isPaid && payment?.payment_status !== 'approved' && !eventUnavailable
-                            ? <a className="button button-outline button-small" href={`/payments/${registration.id}`}>Complete payment</a>
-                            : null}
+                      <span className={`registration-summary-status is-${summaryStatusTone}`}>{summaryStatus}</span>
+                      <button className="button button-primary button-small" type="button" onClick={() => setSelectedRegistrationId(String(registration.id))}>View details</button>
+                      {registrationStatus === 'registered' && isPaid && !eventUnavailable && !payment
+                        ? <a className="button button-outline button-small" href={paymentHref}>Complete payment</a>
+                        : registrationStatus === 'registered' && isPaid && !eventUnavailable && payment?.payment_status === 'rejected'
+                          ? <a className="button button-outline button-small" href={`/payments/${registration.id}`}>Resubmit payment</a>
+                          : null}
                     </div>
                     {selectedRegistrationId === String(registration.id) && (
                       <div className="registration-details-backdrop" onMouseDown={(mouseEvent) => {
@@ -455,7 +478,7 @@ function MyEvents({ compact = false }) {
                           <div className="registration-details-content">
                     <div className="my-registration-main">
                       <span className="registration-label">REGISTRATION & PAYMENT</span>
-                      <div className="my-registration-title"><h2>{title}</h2><StatusBadge status={registration.registration_status} />{event?.event_status === 'cancelled' && <StatusBadge status="Event Cancelled" />}</div>
+                      <div className="my-registration-title"><h2>{title}</h2><StatusBadge status={summaryStatus} />{event?.event_status === 'cancelled' && <StatusBadge status="Event Cancelled" />}</div>
                       <p>{event ? `${formatEventDateTime(event.event_start)} · ${event.venue}` : 'The event is no longer visible under current event access settings.'}</p>
                       <div className="my-registration-meta">
                         <span><small>Participant type</small><strong>{registration.participant_type}</strong></span>
@@ -477,7 +500,7 @@ function MyEvents({ compact = false }) {
                                 : registration.registration_status === 'registered'
                                   ? eventUnavailable
                                     ? <span className="status-badge status-cancelled">Payment unavailable · Event {event.event_status}</span>
-                                    : <><span className="status-badge status-payment-required">Payment Required</span><a className="button button-primary button-small" href={`/payments/${registration.id}`}>Submit payment</a></>
+                                    : <><span className="status-badge status-payment-required">Payment Required</span><a className="button button-primary button-small" href={paymentHref}>Submit payment</a></>
                                   : <span className="status-badge status-cancelled">Payment unavailable</span>}
                       </div>
                       {!attendeeHasMainTicket && <div className="my-ticket-status">

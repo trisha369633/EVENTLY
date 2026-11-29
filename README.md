@@ -47,6 +47,8 @@ Public pages use published Supabase event rows; no hardcoded sample events are u
 
 Competitions share the existing `events` table and retain the standard event lifecycle, manual-payment review, ticketing, and distribution workflows. Competition-specific configuration is stored in `listing_type`, `participation_mode`, team-size, fee-mode, team-fee, and rulebook fields. Team registration keeps the leader in the normal registration fields, records team name/member details on the registration, and sends teammates through the existing guest-registration pipeline so the database can issue teammate tickets.
 
+Guest enablement is stored in `event_guest_settings.is_enabled`, not on `events`. Before deploying team competition registration, apply `supabase/manual/phase14_competition_guest_registration.sql` in Supabase SQL Editor as a database owner. It adds a participant-scoped RPC that enables teammate guest capacity only for open competitions before registration. The application cannot update this protected settings table directly.
+
 ## Phase 3 registration count and privacy helpers
 
 The database policies expose participants only to their own registrations and expose all registration rows to super admins. A browser-side query cannot safely derive public seat counts from those rows. The app therefore calls the two read-only functions in `supabase/manual/phase3-read-functions.sql`:

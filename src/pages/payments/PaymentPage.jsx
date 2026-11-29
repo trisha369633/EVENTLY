@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth.js'
-import { formatEventDateTime, formatFee } from '../../lib/eventUtils.js'
+import {
+  calculateCompetitionFee,
+  formatEventDateTime,
+  formatFee,
+  normalizeCompetitionMembers,
+  normalizePaymentAccounts,
+} from '../../lib/eventUtils.js'
+import { getPublishedEventPaymentDetails } from '../../services/eventService.js'
 import { getMyPaymentContext, submitEventPayment } from '../../services/paymentService.js'
+import { getMyCompetitionRegistrationDetails, syncMyCompetitionRegistrationFee } from '../../services/registrationService.js'
 
 const paymentNumbers = ['01707988228', '01775542556']
 
@@ -19,11 +27,40 @@ function PaymentPage({ registrationId }) {
   useEffect(() => {
     let active = true
     getMyPaymentContext(registrationId)
-      .then((result) => {
-        if (active) {
-          setContext(result)
-          if (!result) setError('This registration could not be found for your account.')
+      .then(async (result) => {
+        if (!active) return
+        if (!result) {
+          setError('This registration could not be found for your account.')
+          return
         }
+        const eventDetails = await getPublishedEventPaymentDetails(result.event_id)
+        if (!active) return
+        const paymentContext = {
+          ...result,
+          listing_type: eventDetails?.listing_type,
+          payment_accounts: eventDetails?.payment_accounts,
+          event_slug: eventDetails?.slug,
+        }
+        if (eventDetails?.listing_type === 'competition') {
+          const competitionDetails = await getMyCompetitionRegistrationDetails(result.registration_id)
+          if (!active) return
+          const competitionMembers = normalizeCompetitionMembers(competitionDetails.competition_members)
+          const expectedFee = calculateCompetitionFee(eventDetails, competitionMembers.length)
+          let feeAmount = expectedFee
+          if (Number(competitionDetails.fee_amount) !== expectedFee
+            && !['pending', 'approved'].includes(paymentContext.payment_status)) {
+            feeAmount = await syncMyCompetitionRegistrationFee(result.registration_id, expectedFee)
+          }
+          if (!active) return
+          setContext({
+            ...paymentContext,
+            ...competitionDetails,
+            competition_members: competitionMembers,
+            fee_amount: feeAmount,
+          })
+          return
+        }
+        setContext(paymentContext)
       })
       .catch((loadError) => {
         if (active) setError(loadError.message || 'Payment details could not be loaded.')
@@ -105,6 +142,11 @@ function PaymentPage({ registrationId }) {
   const canSubmit = !isFree && context.registration_status === 'registered'
     && !eventUnavailable
     && !['pending', 'approved'].includes(context.payment_status)
+  const isCompetition = context.listing_type === 'competition'
+  const configuredPaymentAccounts = normalizePaymentAccounts(context.payment_accounts)
+  const displayedPaymentAccounts = configuredPaymentAccounts.length
+    ? configuredPaymentAccounts
+    : paymentNumbers.map((number) => ({ number, note: '' }))
   const receiptHref = context.payment_id
     ? `/payments/receipt/${context.registration_id}/${context.payment_id}`
     : ''
@@ -112,6 +154,7 @@ function PaymentPage({ registrationId }) {
   return (
     <section className="container payment-page">
       <a className="back-link" href="/dashboard/my-events"><span aria-hidden="true">←</span> My registrations</a>
+      {isCompetition && context.event_slug && <a className="button button-outline" href={`/events/${encodeURIComponent(context.event_slug)}/register?registrationId=${encodeURIComponent(context.registration_id)}`}>Back to registration details</a>}
       <div className="payment-page-heading">
         <span className="eyebrow">MANUAL PAYMENT</span>
         <h1>Complete your event payment</h1>
@@ -120,17 +163,17 @@ function PaymentPage({ registrationId }) {
       <div className="payment-layout">
         <main className="payment-main">
           {canSubmit && <section className="payment-instructions">
-            <h2>Send Money to an Evently payment number</h2>
+            <h2>{isCompetition ? 'Send money to a competition payment number' : 'Send Money to an Evently payment number'}</h2>
             <p>Send the exact registration fee shown below. Enter your own transaction ID and upload a screenshot of the completed payment.</p>
-            <div className="payment-number-list">
-              {paymentNumbers.map((number) => (
-                <div className="payment-number" key={number}>
-                  <strong>{number}</strong>
+            {displayedPaymentAccounts.length > 0 ? <div className="payment-number-list">
+              {displayedPaymentAccounts.map(({ number, note }, index) => (
+                <div className="payment-number" key={`${number}-${index}`}>
+                  <span><strong>{number}</strong>{note && <small>{note}</small>}</span>
                   <button className="button button-outline button-small" type="button" onClick={() => void copyNumber(number)}>{copiedNumber === number ? 'Copied' : 'Copy number'}</button>
                 </div>
               ))}
-            </div>
-            <p className="payment-safety-note">Evently does not claim that these numbers belong to a specific payment provider. Choose the method you used below.</p>
+            </div> : <p className="inline-notice">No competition payment numbers are listed. Contact the organizer before transferring.</p>}
+            {!isCompetition && <p className="payment-safety-note">Evently does not claim that these numbers belong to a specific payment provider. Choose the method you used below.</p>}
           </section>}
 
           {isFree && <div className="inline-notice" role="status">This is a free event. No payment submission is required.</div>}
@@ -201,6 +244,13 @@ function PaymentPage({ registrationId }) {
           <h2>{context.event_title}</h2>
           <dl>
             <div><dt>Participant</dt><dd>{context.participant_name}</dd></div>
+            {isCompetition && context.team_name && <div><dt>Team name</dt><dd>{context.team_name}</dd></div>}
+            {isCompetition && Array.isArray(context.competition_members) && context.competition_members.length > 0 && (
+              <div>
+                <dt>Team members</dt>
+                <dd><ul>{context.competition_members.map((member, index) => <li key={`${member.student_id || member.email || member.full_name}-${index}`}>{member.full_name}{member.student_id ? ` · ${member.student_id}` : ''}</li>)}</ul></dd>
+              </div>
+            )}
             <div><dt>Registration ID</dt><dd>{context.registration_id}</dd></div>
             <div><dt>Participant type</dt><dd className="capitalize">{context.participant_type}</dd></div>
             <div><dt>Event date</dt><dd>{formatEventDateTime(context.event_start)}</dd></div>

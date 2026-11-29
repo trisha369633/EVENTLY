@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
-import Icon from '../../components/Icon.jsx'
 import { useAuth } from '../../context/useAuth.js'
-import { formatEventDateTime, formatFee, getRegistrationAvailability, normalizeCustomFields } from '../../lib/eventUtils.js'
-import { navigate } from '../../lib/navigation.js'
+import {
+  calculateCompetitionFee,
+  createEmptyCompetitionMember,
+  formatEventDateTime,
+  formatFee,
+  getRegistrationAvailability,
+  normalizeCompetitionMembers,
+  normalizeCustomFields,
+  normalizePaymentAccounts,
+} from '../../lib/eventUtils.js'
+import { ensureCompetitionGuestRegistrationEnabled } from '../../services/eventService.js'
 import { getUserIdentity } from '../../services/identityService.js'
 import { getProfile, listDepartments, listInstitutions } from '../../services/profileService.js'
-import { getRegistrationByEvent, registerForEvent } from '../../services/registrationService.js'
-import { submitEventPayment } from '../../services/paymentService.js'
-
-const emptyMember = () => ({
-  full_name: '',
-  student_id: '',
-  university: '',
-  department: '',
-  email: '',
-  phone: '',
-  participant_type: 'student',
-})
+import {
+  getMyCompetitionRegistration,
+  registerForEvent,
+  syncMyCompetitionRegistrationFee,
+} from '../../services/registrationService.js'
+import { getMyPaymentSubmissions, submitEventPayment } from '../../services/paymentService.js'
 
 function isValidEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
@@ -38,6 +40,8 @@ function Field({ label, value, onChange, error, type = 'text', ...props }) {
 
 function CompetitionRegistration({ event, registrationCount }) {
   const { user, roles } = useAuth()
+  const requestedRegistrationId = new URLSearchParams(window.location.search).get('registrationId')
+  const requestedStep = new URLSearchParams(window.location.search).get('step')
   const participationOptions = event.participation_mode === 'both'
     ? ['individual', 'team']
     : [event.participation_mode || 'individual']
@@ -70,9 +74,15 @@ function CompetitionRegistration({ event, registrationCount }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [step, setStep] = useState(1)
-  const [success, setSuccess] = useState(null)
   const [paymentMethod, setPaymentMethod] = useState('bkash')
-  const [feeMismatch, setFeeMismatch] = useState('')
+  const [transactionId, setTransactionId] = useState('')
+  const [senderPhone, setSenderPhone] = useState('')
+  const [paymentNote, setPaymentNote] = useState('')
+  const [paymentFile, setPaymentFile] = useState(null)
+  const [paymentSubmitted, setPaymentSubmitted] = useState(false)
+  const [existingPaymentStatus, setExistingPaymentStatus] = useState('')
+  const [copiedPaymentAccount, setCopiedPaymentAccount] = useState(null)
+  const [paymentCopyError, setPaymentCopyError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -80,21 +90,53 @@ function CompetitionRegistration({ event, registrationCount }) {
       getProfile(user.id),
       getUserIdentity(user.id),
       listInstitutions(),
-      getRegistrationByEvent(event.id),
+      getMyCompetitionRegistration({
+        eventId: event.id,
+        registrationId: requestedRegistrationId,
+      }),
     ])
       .then(async ([profile, identity, institutionRows, existingRegistration]) => {
         if (!active) return
+        if (requestedRegistrationId && !existingRegistration) {
+          throw new Error('That competition registration could not be found for your account.')
+        }
+        const existingPayments = existingRegistration
+          ? await getMyPaymentSubmissions([existingRegistration.id])
+          : []
+        if (!active) return
+        const existingPayment = existingPayments[0] || null
+        const savedMembers = normalizeCompetitionMembers(existingRegistration?.competition_members)
+        let savedRegistration = existingRegistration
+        if (savedRegistration) {
+          const expectedFee = calculateCompetitionFee(event, savedMembers.length)
+          let feeAmount = expectedFee
+          if (Number(savedRegistration.fee_amount) !== expectedFee
+            && !['pending', 'approved'].includes(existingPayment?.payment_status)) {
+            feeAmount = await syncMyCompetitionRegistrationFee(savedRegistration.id, expectedFee)
+          }
+          savedRegistration = { ...savedRegistration, fee_amount: feeAmount }
+        }
+        if (!active) return
         setInstitutions(institutionRows)
-        setRegistration(existingRegistration)
-        const institutionId = identity?.institution_id || ''
+        setRegistration(savedRegistration)
+        setTeamName(savedRegistration?.team_name || '')
+        setMembers(savedMembers)
+        setAnswers(savedRegistration?.form_answers || {})
+        setParticipation(savedRegistration?.team_name || savedMembers.length
+          ? 'team'
+          : ['both', 'individual'].includes(event.participation_mode) ? 'individual' : 'team')
+        setExistingPaymentStatus(existingPayment?.payment_status || '')
+        setPaymentSubmitted(['pending', 'approved'].includes(existingPayment?.payment_status))
+        if (requestedRegistrationId && requestedStep === 'payment') setStep(2)
+        const institutionId = savedRegistration?.institution_id || identity?.institution_id || ''
         setLeader({
-          full_name: profile?.full_name || '',
-          email: profile?.email || user.email || '',
-          phone: profile?.phone || '',
-          participant_type: 'student',
+          full_name: savedRegistration?.full_name || profile?.full_name || '',
+          email: savedRegistration?.email || profile?.email || user.email || '',
+          phone: savedRegistration?.phone || profile?.phone || '',
+          participant_type: savedRegistration?.participant_type || 'student',
           institution_id: institutionId,
-          department_id: identity?.department_id || '',
-          identity_number: identity?.identity_number || '',
+          department_id: savedRegistration?.department_id || identity?.department_id || '',
+          identity_number: savedRegistration?.identity_number || identity?.identity_number || '',
         })
         if (institutionId) setDepartments(await listDepartments(institutionId))
         if (!institutionRows.length) setLookupError('No active universities are available for registration.')
@@ -108,27 +150,24 @@ function CompetitionRegistration({ event, registrationCount }) {
     return () => {
       active = false
     }
-  }, [event.id, user])
+  }, [
+    event,
+    requestedRegistrationId,
+    requestedStep,
+    user,
+  ])
 
   const availability = useMemo(() => getRegistrationAvailability(event, registrationCount), [event, registrationCount])
   const totalFee = useMemo(() => {
-    if (event.fee_mode === 'per_team') {
-      return Math.round((Number(event.team_registration_fee) || 0) * 100) / 100
-    }
-    const types = [leader.participant_type, ...(participation === 'team' ? members.map((member) => member.participant_type) : [])]
-    const totalCents = types.reduce((total, type) => (
-      total + Math.round((Number(event[`${type}_fee`]) || 0) * 100)
-    ), 0)
-    return totalCents / 100
-  }, [event, leader.participant_type, members, participation])
+    return calculateCompetitionFee(event, participation === 'team' ? members.length : 0)
+  }, [event, members.length, participation])
   const minTeamSize = Math.max(1, Number(event.min_team_size) || 1)
   const maxTeamSize = Math.max(minTeamSize, Number(event.max_team_size) || 5)
   const maxTeammates = Math.max(0, maxTeamSize - 1)
   const minTeammates = participation === 'team' ? Math.max(0, minTeamSize - 1) : 0
-  const paymentAccounts = Array.isArray(event.payment_accounts)
-    ? event.payment_accounts.filter((account) => account && String(account.number || '').trim())
-    : []
-
+  const paymentAccounts = normalizePaymentAccounts(event.payment_accounts)
+  const registrationFee = Number(registration?.fee_amount ?? totalFee)
+  const registrationMembers = normalizeCompetitionMembers(registration?.competition_members)
   const updateLeader = (key, value) => {
     setLeader((current) => ({ ...current, [key]: value }))
     setErrors((current) => ({ ...current, [key]: '' }))
@@ -212,6 +251,9 @@ function CompetitionRegistration({ event, registrationCount }) {
     setBusy(true)
     setError('')
     try {
+      if (participation === 'team' && !registration?.id) {
+        await ensureCompetitionGuestRegistrationEnabled(event.id)
+      }
       const competitionMembers = participation === 'team'
         ? members.map((member) => ({
             full_name: member.full_name.trim(),
@@ -224,72 +266,76 @@ function CompetitionRegistration({ event, registrationCount }) {
             member_role: 'Team Member',
           }))
         : []
-      const guests = competitionMembers.map((member) => ({
-        full_name: member.full_name,
-        guest_name: member.full_name,
-        relationship: 'Team Member',
-        age_category: 'adult',
-        child_age_category: null,
-        member_role: 'Team Member',
-        student_id: member.student_id,
-        university: member.university,
-        department: member.department,
-        email: member.email,
-        phone: member.phone,
-        participant_type: member.participant_type,
-      }))
       const saved = await registerForEvent({
         event_id: event.id,
         ...leader,
         form_answers: answers,
-        guests,
         competition: true,
         team_name: participation === 'team' ? teamName.trim() : null,
         competition_members: competitionMembers,
         fee_amount: totalFee,
+        registration_id: registration?.id,
       })
       setRegistration(saved)
-      const savedFee = Number(saved.fee_amount)
-      if (!Number.isFinite(savedFee) || Math.round(savedFee * 100) !== Math.round(totalFee * 100)) {
-        setFeeMismatch(`The database-calculated fee (${formatFee(saved.fee_amount)}) does not match the competition total (${formatFee(totalFee)}). Your registration details were saved, but payment is blocked until an administrator corrects the competition fee configuration.`)
-        return
-      }
-      if (totalFee > 0) {
-        setStep(2)
-      } else {
-        setSuccess(saved)
-      }
+      setStep(2)
     } catch (submitError) {
-      const message = submitError.message || 'Competition registration could not be completed.'
-      setError(message.toLowerCase().includes('guest registration is disabled for this event')
-        ? 'Team registration could not be completed because the competition registration settings are incomplete. Please contact the organizer.'
-        : message)
+      setError(submitError.message || 'Competition registration could not be completed.')
     } finally {
       setBusy(false)
     }
   }
 
+  const copyPaymentAccount = async (number, index) => {
+    setPaymentCopyError('')
+    setCopiedPaymentAccount(null)
+    try {
+      await navigator.clipboard.writeText(number)
+      setCopiedPaymentAccount({ index })
+    } catch {
+      setPaymentCopyError('Copy was unavailable. Select and copy the payment number manually.')
+    }
+  }
+
   const handlePayment = async (submitEvent) => {
     submitEvent.preventDefault()
-    const formData = new FormData(submitEvent.currentTarget)
-    const file = formData.get('screenshot')
-    if (!(file instanceof File) || !file.size) {
+    setError('')
+    if (!registration) {
+      setError('Registration details could not be confirmed. Please try again.')
+      return
+    }
+    if (Number(registration.fee_amount) <= 0) {
+      setPaymentSubmitted(true)
+      setExistingPaymentStatus('pending')
+      return
+    }
+    if (!transactionId.trim()) {
+      setError('Transaction ID is required.')
+      return
+    }
+    if (senderPhone && !isValidPhone(senderPhone)) {
+      setError('Enter a valid payment phone number.')
+      return
+    }
+    if (!paymentFile) {
       setError('Upload a payment screenshot before submitting.')
       return
     }
     setBusy(true)
-    setError('')
     try {
-      await submitEventPayment({
+      const result = await submitEventPayment({
         userId: user.id,
         registrationId: registration.id,
         paymentMethod,
-        transactionId: String(formData.get('transactionId') || ''),
-        senderPhone: String(formData.get('senderPhone') || ''),
-        paymentNote: String(formData.get('paymentNote') || ''),
-        file,
+        transactionId,
+        senderPhone,
+        paymentNote,
+        file: paymentFile,
       })
-      navigate(`/payments/${registration.id}`, { replace: true })
+      const payment = Array.isArray(result) ? result[0] : result
+      if (!payment?.id || payment.payment_status !== 'pending') {
+        throw new Error('The database did not confirm a pending payment submission.')
+      }
+      setPaymentSubmitted(true)
     } catch (paymentError) {
       setError(paymentError.message || 'Payment proof could not be submitted. Please try again.')
     } finally {
@@ -299,22 +345,17 @@ function CompetitionRegistration({ event, registrationCount }) {
 
   if (loading) return <section className="container event-page-state" aria-live="polite"><p>Preparing your competition registration…</p></section>
   if (!roles.includes('participant')) return <section className="not-found container"><span className="eyebrow">PARTICIPANT ACCESS</span><h1>Registration is for participants.</h1><p>Sign in with a participant account to register for this competition.</p><a className="button button-outline" href="/events">Back to events</a></section>
-  if (availability.closed) return <section className="container event-page-state"><span className="eyebrow">{availability.state.toUpperCase()}</span><h1>Registration is closed.</h1><p>{event.title} is no longer accepting registrations.</p><a className="button button-outline" href={`/events/${encodeURIComponent(event.slug)}`}>View competition</a></section>
-  if (feeMismatch) return <section className="container event-page-state"><span className="eyebrow">PAYMENT NEEDS REVIEW</span><h1>We couldn’t confirm the competition fee.</h1><p role="alert">{feeMismatch}</p><a className="button button-outline" href="/dashboard/my-events">View my registrations</a></section>
-  if (registration && !success && step === 1) return (
+  if (availability.closed && !registration) return <section className="container event-page-state"><span className="eyebrow">{availability.state.toUpperCase()}</span><h1>Registration is closed.</h1><p>{event.title} is no longer accepting registrations.</p><a className="button button-outline" href={`/events/${encodeURIComponent(event.slug)}`}>View competition</a></section>
+  if (registration && existingPaymentStatus && step === 1) return (
     <section className="container event-page-state">
-      <span className="eyebrow">ALREADY REGISTERED</span><h1>You’re already registered.</h1><p>{event.title} · {formatEventDateTime(event.event_start)}</p>
-      {Number(registration.fee_amount) > 0 && <a className="button button-primary" href={`/payments/${registration.id}`}>Continue to payment</a>}
-      <a className="button button-outline" href="/dashboard/my-events">View my registrations</a>
-    </section>
-  )
-  if (success) return (
-    <section className="container registration-success">
-      <span className="success-icon"><Icon name="check" size={28} /></span><span className="eyebrow">REGISTRATION CONFIRMED</span>
-      <h1>You’re registered for {event.title}.</h1><p>No payment is required.</p>
-      {teamName && <p>Team: <strong>{teamName}</strong></p>}
-      <div className="registration-summary"><div><span>Participant</span><strong>{success.full_name}</strong></div><div><span>Registration fee</span><strong>{formatFee(totalFee)}</strong></div></div>
-      <a className="button button-outline" href="/dashboard/my-events">View my registrations</a>
+      <span className="eyebrow">REGISTRATION DETAILS</span><h1>Payment has already been submitted.</h1><p>{event.title} · {formatEventDateTime(event.event_start)}</p>
+      <p>Competition details can no longer be edited after payment proof has been submitted.</p>
+      <div className="registration-summary">
+        <div><span>Team</span><strong>{registration.team_name || 'Individual'}</strong></div>
+        <div><span>Team members</span><strong>{registrationMembers.map((member) => member.full_name).join(', ') || '—'}</strong></div>
+        <div><span>Registration fee</span><strong>{formatFee(registration.fee_amount)}</strong></div>
+      </div>
+      <a className="button button-outline" href={`/payments/${registration.id}`}>Return to payment status</a>
     </section>
   )
 
@@ -334,16 +375,19 @@ function CompetitionRegistration({ event, registrationCount }) {
     <section className="container registration-page">
       <a className="back-link registration-back-link" href={`/events/${encodeURIComponent(event.slug)}`}><span aria-hidden="true">←</span> Competition details</a>
       <div className="registration-page-header"><span className="eyebrow">COMPETITION REGISTRATION</span><h1>{step === 1 ? `Register for ${event.title}` : 'Review and pay'}</h1><p>{formatEventDateTime(event.event_start)} · {event.venue}</p></div>
-      <div className="registration-progress" aria-label="Registration progress"><span className={step === 1 ? 'active' : 'complete'}>Step 1: Team details</span><span className={step === 2 ? 'active' : ''}>Step 2: Payment</span></div>
+      <div className="registration-progress" aria-label="Registration progress"><span className={step === 1 ? 'active' : 'complete'}>Step 1: Details</span><span className={step === 2 ? 'active' : ''}>Step 2: Payment</span></div>
       {(error || lookupError || configurationError) && <div className="form-feedback" role="alert">{error || lookupError || configurationError}</div>}
       {step === 1 ? (
         <div className="registration-form-layout">
-          <form className="registration-form" onSubmit={(submitEvent) => { submitEvent.preventDefault(); void createRegistration() }} noValidate>
+        <form className="registration-form" onSubmit={(submitEvent) => { submitEvent.preventDefault(); void createRegistration() }} noValidate>
             {participationOptions.length > 1 && <div className="registration-form-section"><h2>Participation</h2><label className="form-field"><span>Choose how to participate</span><select value={participation} onChange={(changeEvent) => setParticipation(changeEvent.target.value)}><option value="individual">Individual</option><option value="team">Team</option></select></label></div>}
             {participation === 'team' && <div className="registration-form-section"><h2>Team information</h2><Field label="Team Name" value={teamName} onChange={setTeamName} error={errors.team_name} maxLength="120" /><p className="admin-muted">Teams must have {minTeamSize}–{maxTeamSize} members, including the leader.</p></div>}
             <div className="registration-form-section"><h2>{participation === 'team' ? 'Team Leader details' : 'Participant details'}</h2>{leaderFields}</div>
             {participation === 'team' && <div className="registration-form-section">
-              <div className="admin-section-heading"><div><h2>Team Members</h2><p>{members.length + 1} of {maxTeamSize} team members, including the leader</p></div><button className="button button-outline button-small" type="button" disabled={members.length >= maxTeammates} onClick={() => setMembers((current) => [...current, emptyMember()])}>+ Add Teammate</button></div>
+              <div className="admin-section-heading">
+                <div><h2>Team Members</h2><p>{members.length + 1} of {maxTeamSize} team members, including the leader</p></div>
+                <button className="button button-outline button-small" type="button" disabled={members.length >= maxTeammates} onClick={() => setMembers((current) => [...current, createEmptyCompetitionMember()])}>+ Add Teammate</button>
+              </div>
               {members.map((member, index) => <div className="guest-registration-row" key={index}>
                 <h3>Teammate {index + 1}</h3>
                 <div className="form-grid">
@@ -369,27 +413,54 @@ function CompetitionRegistration({ event, registrationCount }) {
               return <Field key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} type={field.type} value={answers[field.id] ?? ''} onChange={(value) => setAnswers((current) => ({ ...current, [field.id]: value }))} error={errors[errorKey]} />
             })}</div></div>}
             <div className="registration-form-actions"><button className="button button-primary" type="submit" disabled={busy || Boolean(configurationError)}>{busy ? 'Registering…' : 'Continue'}</button></div>
-          </form>
-          <aside className="registration-summary-card"><span className="registration-label">REGISTRATION SUMMARY</span><h2>{event.title}</h2>{participation === 'team' && <div><span>Team</span><strong>{teamName || 'Team name required'}</strong></div>}<div><span>{event.fee_mode === 'per_team' ? 'Team registration fee' : participation === 'individual' ? 'Individual fee' : 'Total member fees'}</span><strong>{formatFee(totalFee)}</strong></div><div className="summary-fee"><span>Total payable</span><strong>{formatFee(totalFee)}</strong></div></aside>
+        </form>
+        <aside className="registration-summary-card"><span className="registration-label">REGISTRATION SUMMARY</span><h2>{event.title}</h2>{participation === 'team' && <div><span>Team</span><strong>{teamName || 'Team name required'}</strong></div>}<div><span>{event.fee_mode === 'per_team' ? 'Team registration fee' : participation === 'individual' ? 'Individual fee' : 'Total member fees'}</span><strong>{formatFee(totalFee)}</strong></div><div className="summary-fee"><span>Total payable</span><strong>{formatFee(totalFee)}</strong></div></aside>
         </div>
       ) : (
         <div className="registration-form-layout">
           <form className="registration-form" onSubmit={(submitEvent) => void handlePayment(submitEvent)} noValidate>
-            <div className="registration-form-section"><h2>Payment details</h2><p>Send the exact total of <strong>{formatFee(totalFee)}</strong> to one of the competition’s payment numbers.</p>
-              {paymentAccounts.length > 0
-                ? <ul className="registration-payment-account-list" aria-label="Competition payment receiving numbers">{paymentAccounts.map((account, index) => <li className="registration-payment-account" key={`${account.number}-${index}`}><span className="registration-payment-account-details"><strong>{account.number}</strong>{account.note && <span>— {account.note}</span>}</span></li>)}</ul>
-                : <p className="inline-notice">No competition payment numbers are listed. Contact the organizer before transferring.</p>}
-              <div className="form-grid">
-                <label className="form-field"><span>Payment method</span><select value={paymentMethod} onChange={(changeEvent) => setPaymentMethod(changeEvent.target.value)}><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="other">Other</option></select></label>
-                <label className="form-field"><span>Transaction ID</span><input name="transactionId" required maxLength="128" /></label>
-                <label className="form-field"><span>Payment phone number</span><input name="senderPhone" type="tel" maxLength="40" /></label>
-                <label className="form-field"><span>Payment screenshot</span><input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required /><small className="admin-muted">JPG, PNG, or WEBP; maximum 5 MB.</small></label>
-                <label className="form-field form-field-full"><span>Additional note <small className="optional-hint">(optional)</small></span><textarea name="paymentNote" rows="3" maxLength="1000" /></label>
-              </div>
+            <div className="registration-form-section">
+              <h2>Payment details</h2>
+              {registrationFee > 0 ? (
+                <>
+                  <p>Send the exact total of <strong>{formatFee(registrationFee)}</strong> to one of the competition’s payment numbers.</p>
+                  {paymentAccounts.length > 0
+                    ? <ul className="registration-payment-account-list" aria-label="Competition payment receiving numbers">{paymentAccounts.map((account, index) => {
+                        const number = String(account.number).trim()
+                        const note = typeof account.note === 'string' ? account.note.trim() : ''
+                        return <li className="registration-payment-account" key={`${number}-${index}`}><span className="registration-payment-account-details"><strong>{number}</strong>{note && <span>— {note}</span>}</span><button className="registration-payment-copy" type="button" aria-label={`Copy payment number ${number}`} onClick={() => void copyPaymentAccount(number, index)}>{copiedPaymentAccount?.index === index ? 'Copied' : 'Copy'}</button></li>
+                      })}</ul>
+                    : <p className="inline-notice">No competition payment numbers are listed. Contact the organizer before transferring.</p>}
+                  {paymentCopyError && <p className="registration-payment-copy-error" role="alert">{paymentCopyError}</p>}
+                  {paymentSubmitted ? (
+                    <p className="inline-notice" role="status">{existingPaymentStatus === 'approved' ? 'Payment has been approved.' : 'Payment proof was submitted and is awaiting admin verification.'}</p>
+                  ) : (
+                    <div className="form-grid">
+                      <label className="form-field"><span>Payment method</span><select value={paymentMethod} onChange={(changeEvent) => setPaymentMethod(changeEvent.target.value)}><option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option><option value="other">Other</option></select></label>
+                      <label className="form-field"><span>Transaction ID</span><input value={transactionId} onChange={(changeEvent) => setTransactionId(changeEvent.target.value)} required maxLength="128" /></label>
+                      <label className="form-field"><span>Payment phone number <small className="optional-hint">(optional)</small></span><input type="tel" value={senderPhone} onChange={(changeEvent) => setSenderPhone(changeEvent.target.value)} autoComplete="tel" maxLength="40" /></label>
+                      <label className="form-field"><span>Payment screenshot</span><input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required onChange={(changeEvent) => setPaymentFile(changeEvent.target.files?.[0] || null)} /><small className="admin-muted">JPG, PNG, or WEBP; maximum 5 MB.</small></label>
+                      <label className="form-field form-field-full"><span>Additional note <small className="optional-hint">(optional)</small></span><textarea rows="3" maxLength="1000" value={paymentNote} onChange={(changeEvent) => setPaymentNote(changeEvent.target.value)} /></label>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="inline-notice" role="status">{paymentSubmitted ? 'Registration completed. No payment is required.' : 'This is a free competition. No payment is required.'}</p>
+              )}
             </div>
-            <div className="registration-form-actions"><button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit payment for approval'}</button></div>
+            <div className="registration-form-actions">
+              {!paymentSubmitted && !existingPaymentStatus && <button className="button button-outline" type="button" onClick={() => { setError(''); setStep(1) }}>Back to details</button>}
+              {!paymentSubmitted && <button className="button button-primary" type="submit" disabled={busy}>{registrationFee > 0 ? (busy ? 'Submitting…' : existingPaymentStatus === 'rejected' ? 'Resubmit payment proof' : 'Complete payment') : 'Complete registration'}</button>}
+            </div>
           </form>
-          <aside className="registration-summary-card"><span className="registration-label">REGISTRATION SUMMARY</span><h2>{event.title}</h2><div><span>Participant</span><strong>{leader.full_name}</strong></div>{teamName && <div><span>Team</span><strong>{teamName}</strong></div>}<div className="summary-fee"><span>Total payable</span><strong>{formatFee(totalFee)}</strong></div></aside>
+          <aside className="registration-summary-card">
+            <span className="registration-label">REGISTRATION SUMMARY</span>
+            <h2>{event.title}</h2>
+            <div><span>Participant</span><strong>{registration?.full_name || leader.full_name}</strong></div>
+            {registration?.team_name && <div><span>Team</span><strong>{registration.team_name}</strong></div>}
+            {registrationMembers.length > 0 && <div><span>Team Members</span><ul>{registrationMembers.map((member, index) => <li key={`${member.student_id || member.email || member.full_name}-${index}`}>{member.full_name}</li>)}</ul></div>}
+            <div className="summary-fee"><span>Total payable</span><strong>{formatFee(registrationFee)}</strong></div>
+          </aside>
         </div>
       )}
     </section>

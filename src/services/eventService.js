@@ -91,6 +91,18 @@ export async function getPublishedEventBySlug(slug) {
   return (await addEventLabels([data]))[0]
 }
 
+export async function getPublishedEventPaymentDetails(eventId) {
+  const { data, error } = await getSupabaseClient()
+    .from('events')
+    .select('listing_type, slug, payment_accounts, fee_mode, student_fee, team_registration_fee')
+    .eq('id', eventId)
+    .ilike('status', 'published')
+    .maybeSingle()
+
+  if (error) throw error
+  return data
+}
+
 export async function getOwnRegisteredEventBySlug(slug) {
   const { data, error } = await getSupabaseClient().rpc('get_my_registered_event_details')
   if (error) throw error
@@ -196,6 +208,13 @@ export async function saveEventGuestSettings({
   })
   if (error) throw error
   return data?.[0] || null
+}
+
+export async function ensureCompetitionGuestRegistrationEnabled(eventId) {
+  const { error } = await getSupabaseClient().rpc('ensure_competition_guest_registration_enabled', {
+    p_event_id: Number(eventId),
+  })
+  if (error) throw error
 }
 
 export async function isEventSlugAvailable(slug, excludeEventId = null) {

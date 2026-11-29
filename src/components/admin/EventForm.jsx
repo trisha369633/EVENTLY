@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth.js'
-import { getSafeImageUrl, normalizeCustomFields, slugify } from '../../lib/eventUtils.js'
+import { getSafeImageUrl, normalizeCustomFields, normalizePaymentAccounts, slugify } from '../../lib/eventUtils.js'
 import {
   createEvent,
   getEventGuestSettings,
@@ -48,14 +48,6 @@ function toLocalDateTime(value) {
   if (Number.isNaN(date.getTime())) return ''
   const offset = date.getTimezoneOffset() * 60_000
   return new Date(date.getTime() - offset).toISOString().slice(0, 16)
-}
-
-function normalizePaymentAccounts(accounts) {
-  if (!Array.isArray(accounts)) return []
-  return accounts.map((account) => ({
-    number: String(account?.number || ''),
-    note: String(account?.note || ''),
-  }))
 }
 
 function isValidPaymentNumber(value) {
@@ -184,7 +176,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
     return isCompetition ? normalizeCompetitionValues(initial) : initial
   })
   const [paymentAccounts, setPaymentAccounts] = useState(() => (
-    normalizePaymentAccounts(savedDraft?.paymentAccounts ?? event?.payment_accounts)
+    normalizePaymentAccounts(savedDraft?.paymentAccounts ?? event?.payment_accounts, { includeEmpty: true })
   ))
   const [customFields, setCustomFields] = useState(() => initialCustomFields({
     custom_form_fields: savedDraft?.customFields ?? event?.custom_form_fields,
