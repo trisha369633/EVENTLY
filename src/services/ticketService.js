@@ -1,24 +1,54 @@
 import { getSupabaseClient } from '../lib/supabase.js'
 import { requireSuperAdmin } from './roleService.js'
 
+async function getTicketIssueMetadata({ ticketIds = null, registrationIds = null } = {}) {
+  const validTicketIds = ticketIds?.map(String).filter((id) => id.trim()) || []
+  const validRegistrationIds = registrationIds
+    ?.map(Number)
+    .filter((id) => Number.isSafeInteger(id) && id > 0) || []
+  if (!validTicketIds.length && !validRegistrationIds.length) return []
+
+  const { data, error } = await getSupabaseClient().rpc('get_ticket_issue_metadata', {
+    p_ticket_ids: validTicketIds.length ? validTicketIds : null,
+    p_registration_ids: validRegistrationIds.length ? validRegistrationIds : null,
+  })
+  if (error) throw error
+  return data || []
+}
+
 export async function getMyEventTickets() {
   const { data, error } = await getSupabaseClient().rpc('get_my_event_tickets')
   if (error) throw error
-  return data || []
+  const tickets = data || []
+  const metadata = await getTicketIssueMetadata({
+    registrationIds: tickets.map((ticket) => ticket.registration_id),
+  })
+  const metadataByRegistration = new Map(
+    metadata.map((ticket) => [String(ticket.registration_id), ticket]),
+  )
+  return tickets.map((ticket) => ({
+    ...ticket,
+    ...metadataByRegistration.get(String(ticket.registration_id)),
+  }))
 }
 
 export async function getMyAttendeeTickets() {
   const { data, error } = await getSupabaseClient().rpc('get_my_attendee_tickets')
   if (error) throw error
-  return data || []
+  const tickets = data || []
+  const metadata = await getTicketIssueMetadata({
+    ticketIds: tickets.map((ticket) => ticket.ticket_id),
+  })
+  const metadataById = new Map(metadata.map((ticket) => [String(ticket.ticket_id), ticket]))
+  return tickets.map((ticket) => ({
+    ...ticket,
+    ...metadataById.get(String(ticket.ticket_id)),
+  }))
 }
 
 export async function getEventTicketPassMeta(ticketId) {
-  const { data, error } = await getSupabaseClient().rpc('get_event_ticket_pass_meta', {
-    p_ticket_id: Number(ticketId),
-  })
-  if (error) throw error
-  return Array.isArray(data) ? data[0] || null : data || null
+  const metadata = await getTicketIssueMetadata({ ticketIds: [ticketId] })
+  return metadata[0] || null
 }
 
 export async function validateAttendeeTicket({ eventId, token }) {
@@ -84,7 +114,17 @@ export async function getAdminEventTickets({
   })
   if (error) throw error
   const tickets = data || []
-  return { tickets, count: Number(tickets[0]?.total_count || 0) }
+  const metadata = await getTicketIssueMetadata({
+    ticketIds: tickets.map((ticket) => ticket.ticket_id),
+  })
+  const metadataById = new Map(metadata.map((ticket) => [String(ticket.ticket_id), ticket]))
+  return {
+    tickets: tickets.map((ticket) => ({
+      ...ticket,
+      ...metadataById.get(String(ticket.ticket_id)),
+    })),
+    count: Number(tickets[0]?.total_count || 0),
+  }
 }
 
 export async function getAdminTicketRecords({
@@ -104,7 +144,17 @@ export async function getAdminTicketRecords({
   })
   if (error) throw error
   const tickets = data || []
-  return { tickets, count: Number(tickets[0]?.total_count || 0) }
+  const metadata = await getTicketIssueMetadata({
+    ticketIds: tickets.map((ticket) => ticket.ticket_id),
+  })
+  const metadataById = new Map(metadata.map((ticket) => [String(ticket.ticket_id), ticket]))
+  return {
+    tickets: tickets.map((ticket) => ({
+      ...ticket,
+      ...metadataById.get(String(ticket.ticket_id)),
+    })),
+    count: Number(tickets[0]?.total_count || 0),
+  }
 }
 
 export async function getTicketVolunteerCandidates() {

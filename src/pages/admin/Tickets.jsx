@@ -169,10 +169,12 @@ function Tickets() {
                     <td><strong>{ticket.ticket_reference}</strong><small>{ticket.event_title}</small>{ticket.ticket_status === 'revoked' && <span className="ticket-status-badge is-revoked">Revoked</span>}</td>
                     <td><strong>{ticket.attendee_name || ticket.participant_name || '—'}</strong>{(ticket.participant_email || ticket.attendee_email) && <small>{ticket.participant_email || ticket.attendee_email}</small>}</td>
                     <td>{attendeeTypeLabel(ticket.attendee_type)}</td>
-                    <td>{formatEventDateTime(ticket.issued_at)}</td>
+                    <td>{formatEventDateTime(ticket.issued_at || ticket.created_at || ticket.approved_at)}</td>
                     <td>{ticket.issuer_name
-                      ? <><strong>{ticket.issuer_name}</strong>{ticket.issuer_email && <small>{ticket.issuer_email}</small>}</>
-                      : ticket.issuer_email || (ticket.issued_by ? 'Issuer unavailable' : 'System / Auto-issued')}</td>
+                      && !ticket.issuer_name.includes('@')
+                      && ticket.issuer_name.toLowerCase() !== String(ticket.issuer_email || '').toLowerCase()
+                      ? <strong>{ticket.issuer_name}</strong>
+                      : ticket.issued_by ? 'Issuer unavailable' : 'System / Auto-issued'}</td>
                     <td>{ticket.ticket_status !== 'revoked'
                       ? <button className="inline-button danger-link" type="button" disabled={busyTicketId === String(ticket.ticket_id)} onClick={() => void handleRevokeTicket(ticket)}>{busyTicketId === String(ticket.ticket_id) ? 'Removing…' : 'Remove ticket'}</button>
                       : '—'}</td>

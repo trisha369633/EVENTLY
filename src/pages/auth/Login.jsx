@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
+import ChangePasswordDialog from '../../components/ChangePasswordDialog.jsx'
 import { Brand } from '../../components/Navbar.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { getSafeRelativeRedirect, navigate } from '../../lib/navigation.js'
-import { getFriendlyAuthError, sendPasswordReset } from '../../services/authService.js'
+import { getFriendlyAuthError } from '../../services/authService.js'
 import { listInstitutions } from '../../services/profileService.js'
 
 function getRoleDestination(roles) {
@@ -22,6 +23,7 @@ function Login() {
   const [institutionsError, setInstitutionsError] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [errors, setErrors] = useState({})
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const { signIn, signInWithId, authError } = useAuth()
 
   useEffect(() => {
@@ -97,26 +99,11 @@ function Login() {
     }
   }
 
-  const handleForgotPassword = async () => {
-    if (mode !== 'email') {
-      setFeedback({ type: 'error', message: 'Switch to Email Login and enter your email address to request a reset link.' })
-      return
-    }
-    const email = document.querySelector('input[name="identity"]')?.value.trim()
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setErrors((current) => ({ ...current, identity: 'Enter a valid email address first.' }))
-      return
-    }
-    setBusy(true)
-    setFeedback(null)
-    try {
-      await sendPasswordReset(email)
-      setFeedback({ type: 'success', message: 'If an account exists for that email, a password reset link is on its way.' })
-    } catch (error) {
-      setFeedback({ type: 'error', message: getFriendlyAuthError(error) })
-    } finally {
-      setBusy(false)
-    }
+  const handleForgotPassword = () => {
+    setFeedback({
+      type: 'info',
+      message: 'Forgot your password? Contact an Evently Super Admin with your Email or Student / Employee ID to request a temporary password reset.',
+    })
   }
 
   return (
@@ -144,7 +131,7 @@ function Login() {
           <h2>Sign in to Evently</h2>
           <p className="auth-subtitle">Access your events, tickets, and registrations.</p>
           {authError && <div className="form-feedback" role="status">{authError}</div>}
-          {feedback && <div className={`form-feedback${feedback.type === 'success' ? ' success-feedback' : ''}`} role="status">{feedback.message}</div>}
+          {feedback && <div className={`form-feedback${feedback.type === 'success' ? ' success-feedback' : feedback.type === 'info' ? ' info-feedback' : ''}`} role="status">{feedback.message}</div>}
           <div className="auth-mode-switch" role="group" aria-label="Choose sign-in method">
             <button type="button" className={mode === 'email' ? 'selected' : ''} aria-pressed={mode === 'email'} onClick={() => selectMode('email')}>Email Login</button>
             <button type="button" className={mode === 'id' ? 'selected' : ''} aria-pressed={mode === 'id'} onClick={() => selectMode('id')}>Student / Employee ID</button>
@@ -181,7 +168,10 @@ function Login() {
             </label>
             <div className="form-options">
               <label className="check-option"><input type="checkbox" name="remember" defaultChecked /><span>Remember session</span></label>
-              <button className="inline-button" type="button" onClick={() => void handleForgotPassword()} disabled={busy}>Forgot password?</button>
+              <span className="auth-password-actions">
+                <button className="inline-button" type="button" onClick={handleForgotPassword} disabled={busy}>Forgot password?</button>
+                <button className="inline-button" type="button" onClick={() => { setFeedback(null); setChangePasswordOpen(true) }} disabled={busy}>Change password</button>
+              </span>
             </div>
             <button className="button button-primary button-wide auth-submit" type="submit" disabled={busy}>
               {busy ? 'Signing in…' : 'Sign in'} {!busy && <Icon name="arrow" size={18} />}
@@ -191,6 +181,7 @@ function Login() {
           <p className="auth-demo-note"><Icon name="shield" size={15} /> Sign-in methods use your EVENTLY account.</p>
         </div>
       </section>
+      {changePasswordOpen && <ChangePasswordDialog isLoginPage onClose={() => setChangePasswordOpen(false)} />}
     </main>
   )
 }

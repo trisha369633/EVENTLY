@@ -21,6 +21,7 @@ const EVENT_COLUMNS = [
   'alumni_fee',
   'alumni_allowed',
   'participation_mode',
+  'require_team_name',
   'min_team_size',
   'max_team_size',
   'fee_mode',

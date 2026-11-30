@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from './Icon.jsx'
+import ChangePasswordDialog from './ChangePasswordDialog.jsx'
 import { useAuth } from '../context/useAuth.js'
 import { navigate } from '../lib/navigation.js'
 
@@ -21,11 +22,13 @@ function Brand({ inverse = false }) {
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [logoutConfirm, setLogoutConfirm] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const [actionError, setActionError] = useState('')
   const { user, roles, signOut } = useAuth()
   const canAccessParticipantWorkspace = roles.includes('participant')
   const canAccessVolunteerWorkspace = roles.includes('volunteer')
   const isSuperAdmin = roles.includes('super_admin')
+  const canChangePassword = Boolean(user)
   const showVolunteerWorkspace = canAccessVolunteerWorkspace && !isSuperAdmin
   const path = window.location.pathname
   const onHome = path === '/'
@@ -57,6 +60,7 @@ function Navbar() {
           <a className="nav-text-action" href="/dashboard" onClick={closeMenu}>My Evently</a>
         </>
         : <a className="nav-text-action" href={showVolunteerWorkspace ? '/volunteer' : accountPath} onClick={closeMenu}>{showVolunteerWorkspace ? 'Volunteer Workspace' : 'My Evently'}</a>}
+      {canChangePassword && <button className="nav-text-action" type="button" onClick={() => { closeMenu(); setChangePasswordOpen(true) }}>Change password</button>}
       {logoutConfirm ? (
         <>
           <button className="nav-text-action" type="button" onClick={() => setLogoutConfirm(false)}>Cancel</button>
@@ -74,8 +78,9 @@ function Navbar() {
   )
 
   return (
-    <header className="site-header">
-      <div className="nav-wrap container">
+    <>
+      <header className="site-header">
+        <div className="nav-wrap container">
         <Brand />
         <button
           className="menu-toggle"
@@ -98,8 +103,10 @@ function Navbar() {
         </nav>
         <div className="nav-actions">{accountActions}</div>
         {actionError && <span className="nav-action-error" role="alert">{actionError}</span>}
-      </div>
-    </header>
+        </div>
+      </header>
+      {changePasswordOpen && <ChangePasswordDialog onClose={() => setChangePasswordOpen(false)} />}
+    </>
   )
 }
 

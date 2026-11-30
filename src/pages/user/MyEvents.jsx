@@ -55,10 +55,11 @@ function ticketIssuer(ticket, passMeta, metadataLoaded) {
     issuer?.email,
   ].map((value) => String(value || '').trim()).find(Boolean)
   const email = metadataLoaded && metadataHasIssuer ? metadataEmail : metadataEmail || ticketEmail
-  if (name && name !== 'System / Auto-issued') {
-    return { name, email }
+  if (name && name !== 'System / Auto-issued'
+    && !name.includes('@')
+    && (!email || name.toLowerCase() !== email.toLowerCase())) {
+    return { name }
   }
-  if (email) return { name: email, email: '' }
   if (metadataLoaded) {
     if (!passMeta) return { name: 'Issuer unavailable', email: '' }
     const metaIssuedBy = passMeta.issued_by ?? passMeta.issuer_id
@@ -80,7 +81,15 @@ function TicketQrDisplay({ ticket, eventTitle, attendeeType, eventDetails, parti
   const isGuest = attendeeType === 'guest'
   const qrColor = isGuest ? '#162e52' : '#133a27'
   const issuer = ticketIssuer(ticket, passMeta, metadataLoaded)
-  const issuedAt = passMeta?.issued_at || ticket.issued_at
+  const issuedAt = [
+    passMeta?.issued_at,
+    ticket.issued_at,
+    passMeta?.created_at,
+    ticket.created_at,
+    passMeta?.approved_at,
+    ticket.approved_at,
+    ticket.reviewed_at,
+  ].find((value) => value && !Number.isNaN(Date.parse(value)))
   const ticketId = ticket.id ?? ticket.ticket_id
   const eventMode = String(ticket.event_mode || eventDetails?.event_mode || '').toLowerCase()
   const venue = ticket.venue || eventDetails?.venue
@@ -172,8 +181,8 @@ function TicketQrDisplay({ ticket, eventTitle, attendeeType, eventDetails, parti
                 <div><dt>TYPE</dt><dd className="boarding-pass-type">{attendeeTypeLabel}</dd></div>
                 {isGuest && <div className="boarding-pass-guest-of"><dt>GUEST OF</dt><dd>{guestOf || passMeta?.main_participant_name || ticket.guest_of || '—'}</dd></div>}
                 <div><dt>TICKET REFERENCE</dt><dd>{ticket.ticket_reference || '—'}</dd></div>
-                <div><dt>ISSUED</dt><dd>{issuedAt ? formatEventDateTime(issuedAt) : 'Issue time unavailable'}</dd></div>
-                <div><dt>ISSUED BY</dt><dd>{issuer.name}{issuer.email && <small>{issuer.email}</small>}</dd></div>
+                <div><dt>ISSUED</dt><dd>{issuedAt ? formatEventDateTime(issuedAt) : 'Issue date unavailable'}</dd></div>
+                <div><dt>ISSUED BY</dt><dd>{issuer.name}</dd></div>
                 <div><dt>STATUS</dt><dd><span className={`boarding-pass-status ${ticketStatus === 'REVOKED' ? 'is-revoked' : ''}`}>{ticketStatus}</span></dd></div>
               </dl>
               {metadataLoading && <small role="status">Loading ticket issue details…</small>}
@@ -569,15 +578,13 @@ function MyEvents({ compact = false }) {
                                       type="button"
                                       disabled={downloadingTicketId === String(attendeeTicket.ticket_id)}
                                       onClick={() => void downloadTicket({
+                                        ...attendeeTicket,
                                         ticket_token: attendeeTicket.ticket_token,
                                         ticket_reference: attendeeTicket.ticket_reference,
                                         attendee_name: attendeeTicket.attendee_name,
                                         attendee_type: attendeeTicket.attendee_type,
                                         relationship: attendeeTicket.relationship,
                                         participant_type: attendeeTicket.attendee_type,
-                                        issued_by: attendeeTicket.issued_by,
-                                        issuer_name: attendeeTicket.issuer_name,
-                                        issuer_email: attendeeTicket.issuer_email,
                                         event_title: attendeeTicket.event_title,
                                         event_start: event?.event_start,
                                         venue: event?.venue,

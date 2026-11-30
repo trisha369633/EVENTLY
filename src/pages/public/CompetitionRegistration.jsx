@@ -45,6 +45,7 @@ function CompetitionRegistration({ event, registrationCount }) {
   const participationOptions = event.participation_mode === 'both'
     ? ['individual', 'team']
     : [event.participation_mode || 'individual']
+  const requireTeamName = event.require_team_name ?? true
   const { customFields, configurationError } = useMemo(() => {
     try {
       return { customFields: normalizeCustomFields(event.custom_form_fields), configurationError: '' }
@@ -214,7 +215,7 @@ function CompetitionRegistration({ event, registrationCount }) {
       nextErrors.department_id = 'Select an active department.'
     }
     if (participation === 'team') {
-      if (!teamName.trim()) nextErrors.team_name = 'Team name is required.'
+      if (requireTeamName && !teamName.trim()) nextErrors.team_name = 'Team name is required.'
       if (members.length < minTeammates) nextErrors.members = `Add at least ${minTeammates} teammate${minTeammates === 1 ? '' : 's'}.`
       if (members.length > maxTeammates) nextErrors.members = `A team can have at most ${maxTeamSize} members, including the leader.`
       members.forEach((member, index) => {
@@ -381,7 +382,7 @@ function CompetitionRegistration({ event, registrationCount }) {
         <div className="registration-form-layout">
         <form className="registration-form" onSubmit={(submitEvent) => { submitEvent.preventDefault(); void createRegistration() }} noValidate>
             {participationOptions.length > 1 && <div className="registration-form-section"><h2>Participation</h2><label className="form-field"><span>Choose how to participate</span><select value={participation} onChange={(changeEvent) => setParticipation(changeEvent.target.value)}><option value="individual">Individual</option><option value="team">Team</option></select></label></div>}
-            {participation === 'team' && <div className="registration-form-section"><h2>Team information</h2><Field label="Team Name" value={teamName} onChange={setTeamName} error={errors.team_name} maxLength="120" /><p className="admin-muted">Teams must have {minTeamSize}–{maxTeamSize} members, including the leader.</p></div>}
+            {participation === 'team' && <div className="registration-form-section"><h2>Team information</h2><Field label={requireTeamName ? 'Team Name *' : 'Team Name (optional)'} value={teamName} onChange={(value) => { setTeamName(value); setErrors((current) => ({ ...current, team_name: '' })) }} error={errors.team_name} maxLength="120" /><p className="admin-muted">Teams must have {minTeamSize}–{maxTeamSize} members, including the leader.</p></div>}
             <div className="registration-form-section"><h2>{participation === 'team' ? 'Team Leader details' : 'Participant details'}</h2>{leaderFields}</div>
             {participation === 'team' && <div className="registration-form-section">
               <div className="admin-section-heading">
@@ -414,7 +415,7 @@ function CompetitionRegistration({ event, registrationCount }) {
             })}</div></div>}
             <div className="registration-form-actions"><button className="button button-primary" type="submit" disabled={busy || Boolean(configurationError)}>{busy ? 'Registering…' : 'Continue'}</button></div>
         </form>
-        <aside className="registration-summary-card"><span className="registration-label">REGISTRATION SUMMARY</span><h2>{event.title}</h2>{participation === 'team' && <div><span>Team</span><strong>{teamName || 'Team name required'}</strong></div>}<div><span>{event.fee_mode === 'per_team' ? 'Team registration fee' : participation === 'individual' ? 'Individual fee' : 'Total member fees'}</span><strong>{formatFee(totalFee)}</strong></div><div className="summary-fee"><span>Total payable</span><strong>{formatFee(totalFee)}</strong></div></aside>
+        <aside className="registration-summary-card"><span className="registration-label">REGISTRATION SUMMARY</span><h2>{event.title}</h2>{participation === 'team' && <div><span>Team</span><strong>{teamName.trim() || (requireTeamName ? 'Not entered yet' : 'Optional')}</strong></div>}<div><span>{event.fee_mode === 'per_team' ? 'Team registration fee' : participation === 'individual' ? 'Individual fee' : 'Total member fees'}</span><strong>{formatFee(totalFee)}</strong></div><div className="summary-fee"><span>Total payable</span><strong>{formatFee(totalFee)}</strong></div></aside>
         </div>
       ) : (
         <div className="registration-form-layout">

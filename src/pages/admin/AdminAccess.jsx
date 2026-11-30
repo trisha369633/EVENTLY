@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/useAuth.js'
 import { formatAdminRpcError } from '../../lib/adminRpcError.js'
-import { searchAdminUsers, setSuperAdminRole } from '../../services/roleService.js'
+import { resetAdminUserPassword, searchAdminUsers, setSuperAdminRole } from '../../services/roleService.js'
 import './AdminAccess.css'
+import '../../components/PasswordManagement.css'
 
 const pageSize = 50
 
@@ -17,6 +18,12 @@ function AdminAccess() {
   const [busyUserId, setBusyUserId] = useState('')
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const [resetTarget, setResetTarget] = useState(null)
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [resetBusy, setResetBusy] = useState(false)
+  const [resetError, setResetError] = useState('')
+  const [resetSuccess, setResetSuccess] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
 
   const directoryKey = JSON.stringify([search, page, directoryVersion])
   const loading = directory.key !== directoryKey
@@ -48,6 +55,48 @@ function AdminAccess() {
     event.preventDefault()
     setSearch(searchText.trim())
     setPage(0)
+  }
+
+  const openPasswordReset = (target) => {
+    setResetTarget(target)
+    setTemporaryPassword(globalThis.crypto?.randomUUID?.().replaceAll('-', '') || '')
+    setResetError('')
+    setResetSuccess('')
+    setCopyNotice('')
+  }
+
+  const handlePasswordReset = async (event) => {
+    event.preventDefault()
+    if (!resetTarget || resetBusy) return
+    if (temporaryPassword.length < 8) {
+      setResetError('Use at least 8 characters for the temporary password.')
+      return
+    }
+
+    setResetBusy(true)
+    setResetError('')
+    setCopyNotice('')
+    try {
+      await resetAdminUserPassword({
+        userId: resetTarget.user_id,
+        newPassword: temporaryPassword,
+      })
+      setResetSuccess(`Temporary password reset for ${resetTarget.full_name || resetTarget.email || 'this user'}.`)
+    } catch (error) {
+      setResetError(error.message || 'The password could not be reset.')
+    } finally {
+      setResetBusy(false)
+    }
+  }
+
+  const copyTemporaryPassword = async () => {
+    setCopyNotice('')
+    try {
+      await navigator.clipboard.writeText(temporaryPassword)
+      setCopyNotice('Temporary password copied.')
+    } catch {
+      setCopyNotice('Copy was unavailable. Select and copy the password manually.')
+    }
   }
 
   const handleRoleChange = async (target, makeAdmin) => {
@@ -151,6 +200,14 @@ function AdminAccess() {
                           >
                             {rowBusy ? 'Saving…' : hasAdminAccess ? 'Remove Admin' : 'Add Super Admin'}
                           </button>
+                          <button
+                            className="inline-button"
+                            type="button"
+                            disabled={Boolean(busyUserId) || resetBusy}
+                            onClick={() => openPasswordReset(target)}
+                          >
+                            Reset password
+                          </button>
                           {hasAdminAccess && isCurrentUser && <small>Your own access cannot be removed here.</small>}
                         </div>
                       </td>
@@ -170,6 +227,56 @@ function AdminAccess() {
             </div>
           )}
         </>
+      )}
+      {resetTarget && (
+        <div
+          className="password-management-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !resetBusy) setResetTarget(null)
+          }}
+        >
+          <section className="password-management-dialog" role="dialog" aria-modal="true" aria-labelledby="admin-reset-password-title">
+            <header className="password-management-header">
+              <div>
+                <span className="password-management-eyebrow">SUPER ADMIN</span>
+                <h2 id="admin-reset-password-title">Reset password</h2>
+              </div>
+              <button className="password-management-close" type="button" disabled={resetBusy} onClick={() => setResetTarget(null)} aria-label="Close reset password">×</button>
+            </header>
+            <p className="password-management-account">User: <strong>{resetTarget.full_name || resetTarget.email}</strong></p>
+            {resetSuccess ? (
+              <div>
+                <p className="password-management-message is-success" role="status">{resetSuccess}</p>
+                <p className="password-management-hint">Share this temporary password securely with the user.</p>
+                <div className="admin-reset-password-copy">
+                  <input aria-label="Temporary password" type="text" readOnly value={temporaryPassword} />
+                  <button className="button button-outline button-small" type="button" onClick={() => void copyTemporaryPassword()}>Copy</button>
+                </div>
+                {copyNotice && <p className="admin-reset-password-copy-notice" role="status">{copyNotice}</p>}
+                <div className="password-management-actions">
+                  <button className="button button-primary button-small" type="button" onClick={() => setResetTarget(null)}>Done</button>
+                </div>
+              </div>
+            ) : (
+              <form className="password-management-form" onSubmit={(event) => void handlePasswordReset(event)} noValidate>
+                <p className="password-management-hint">Use a generated password or enter a temporary password of at least 8 characters.</p>
+                <label className="form-field">
+                  <span>Temporary password</span>
+                  <input type="text" autoComplete="new-password" minLength={8} value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} disabled={resetBusy} />
+                </label>
+                {resetError && <p className="password-management-message" role="alert">{resetError}</p>}
+                <div className="admin-reset-password-generate">
+                  <button className="inline-button" type="button" disabled={resetBusy} onClick={() => setTemporaryPassword(globalThis.crypto?.randomUUID?.().replaceAll('-', '') || '')}>Generate another</button>
+                </div>
+                <div className="password-management-actions">
+                  <button className="button button-outline button-small" type="button" disabled={resetBusy} onClick={() => setResetTarget(null)}>Cancel</button>
+                  <button className="button button-primary button-small" type="submit" disabled={resetBusy}>{resetBusy ? 'Resetting…' : 'Reset password'}</button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
       )}
     </section>
   )

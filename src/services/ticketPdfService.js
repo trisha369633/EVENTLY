@@ -43,7 +43,19 @@ export async function downloadTicketPdf(ticket) {
   const ink = [30, 45, 37]
   const muted = [98, 111, 101]
   const dateText = displayDate(ticket.event_start)
-  const issuedText = displayDate(ticket.issued_at)
+  const issuedAt = [ticket.issued_at, ticket.created_at, ticket.approved_at, ticket.reviewed_at]
+    .find((value) => value && !Number.isNaN(Date.parse(value)))
+  const issuedText = issuedAt
+    ? displayDate(issuedAt)
+    : 'Issue date unavailable'
+  const issuerEmail = String(ticket.issuer_email || ticket.issued_by_email || '').trim().toLowerCase()
+  const issuerName = [
+    ticket.issuer_name,
+    ticket.issuer_full_name,
+    ticket.issued_by_name,
+  ].map((value) => String(value || '').trim())
+    .find((value) => value && !value.includes('@') && value.toLowerCase() !== issuerEmail)
+    || (ticket.issued_by ? 'Issuer unavailable' : 'System / Auto-issued')
   const mode = String(ticket.event_mode || '').toLowerCase()
   const venueText = mode === 'online'
     ? ticket.venue || 'Online event'
@@ -104,17 +116,25 @@ export async function downloadTicketPdf(ticket) {
   pdf.setTextColor(...muted)
   pdf.text('ATTENDEE', 19, infoY)
   pdf.text('ATTENDEE TYPE', 85, infoY)
-  pdf.text('TICKET REFERENCE', 19, 112)
-  pdf.text('ISSUED', 85, 112)
+  pdf.text('TICKET REFERENCE', 19, 105)
+  pdf.text('ISSUED', 85, 105)
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(10)
   pdf.setTextColor(...ink)
   pdf.text(pdf.splitTextToSize(attendeeName, 62).slice(0, 1), 19, infoY + 6)
   pdf.text(pdf.splitTextToSize(attendeeType, 62).slice(0, 2), 85, infoY + 6)
   pdf.setFontSize(8)
-  pdf.text(String(ticket.ticket_reference), 19, 119)
+  pdf.text(String(ticket.ticket_reference), 19, 112)
   pdf.setFont('helvetica', 'normal')
-  pdf.text(issuedText, 85, 119)
+  pdf.text(issuedText, 85, 112)
+  pdf.setFont('helvetica', 'bold')
+  pdf.setTextColor(...muted)
+  pdf.setFontSize(7)
+  pdf.text('ISSUED BY', 19, 120)
+  pdf.setFont('helvetica', 'normal')
+  pdf.setFontSize(8)
+  pdf.setTextColor(...ink)
+  pdf.text(pdf.splitTextToSize(issuerName, 122).slice(0, 1), 19, 126)
 
   pdf.setFillColor(...qrTint)
   pdf.roundedRect(153, 42, 44, 44, 3, 3, 'F')

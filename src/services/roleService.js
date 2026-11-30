@@ -58,3 +58,21 @@ export async function setSuperAdminRole({ userId, makeAdmin }) {
   })
   if (error) throw error
 }
+
+export async function resetAdminUserPassword({ userId, newPassword }) {
+  await requireSuperAdmin()
+  const { data, error } = await getSupabaseClient().functions.invoke('admin-reset-password', {
+    body: { targetUserId: userId, newPassword },
+  })
+  if (error) {
+    let responseMessage = ''
+    try {
+      const body = await error.context?.json()
+      responseMessage = body?.error || body?.message || ''
+    } catch {
+      responseMessage = ''
+    }
+    throw new Error(responseMessage || error.message || 'The password could not be reset.')
+  }
+  if (!data?.success) throw new Error('The password reset was not confirmed by the server.')
+}

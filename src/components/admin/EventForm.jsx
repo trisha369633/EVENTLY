@@ -87,6 +87,7 @@ function initialValues(event) {
     alumni_allowed: event?.alumni_allowed ?? true,
     listing_type: event?.listing_type || 'event',
     participation_mode: event?.participation_mode || 'individual',
+    require_team_name: event?.require_team_name ?? true,
     min_team_size: event?.min_team_size ?? 1,
     max_team_size: event?.max_team_size ?? 5,
     fee_mode: event?.fee_mode || 'per_member',
@@ -479,6 +480,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
         alumni_allowed: isCompetition ? false : values.alumni_allowed,
         ...(isCompetition ? {
           participation_mode: values.participation_mode,
+          require_team_name: values.require_team_name,
           min_team_size: Number(values.min_team_size),
           max_team_size: Number(values.max_team_size),
           fee_mode: values.fee_mode,
@@ -557,6 +559,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
           <div className="form-grid">
             <label className="form-field"><span>Participation mode</span><select value={values.participation_mode} onChange={(event) => updateValue('participation_mode', event.target.value)} aria-invalid={Boolean(errors.participation_mode)}><option value="individual">Individual</option><option value="team">Team</option><option value="both">Individual or team</option></select>{errors.participation_mode && <small className="field-error">{errors.participation_mode}</small>}</label>
             {values.participation_mode !== 'individual' && <>
+              <label className="check-option"><input type="checkbox" checked={values.require_team_name} onChange={(event) => updateValue('require_team_name', event.target.checked)} /><span>Require Team Name</span></label>
               <label className="form-field"><span>Minimum team size (including leader)</span><input type="number" min="1" step="1" value={values.min_team_size} onChange={(event) => updateValue('min_team_size', event.target.value)} aria-invalid={Boolean(errors.min_team_size)} />{errors.min_team_size && <small className="field-error">{errors.min_team_size}</small>}</label>
               <label className="form-field"><span>Maximum team size (including leader)</span><input type="number" min="1" step="1" value={values.max_team_size} onChange={(event) => updateValue('max_team_size', event.target.value)} aria-invalid={Boolean(errors.max_team_size)} />{errors.max_team_size && <small className="field-error">{errors.max_team_size}</small>}</label>
               <label className="form-field"><span>Fee calculation</span><select value={values.fee_mode} onChange={(event) => updateValue('fee_mode', event.target.value)} aria-invalid={Boolean(errors.fee_mode)}><option value="per_member">Per member</option><option value="per_team">Per team</option></select>{errors.fee_mode && <small className="field-error">{errors.fee_mode}</small>}</label>

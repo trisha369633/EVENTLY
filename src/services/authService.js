@@ -81,7 +81,7 @@ export async function registerWithEmail({ email, password, metadata }) {
 
 export async function signInWithEmail({ email, password, remember }) {
   const client = getSupabaseClient()
-  setRememberSession(remember)
+  if (typeof remember === 'boolean') setRememberSession(remember)
   const { data, error } = await client.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password,
@@ -92,7 +92,7 @@ export async function signInWithEmail({ email, password, remember }) {
 
 export async function signInWithIdentity({ identityNumber, institutionId, password, remember }) {
   const client = getSupabaseClient()
-  setRememberSession(remember)
+  if (typeof remember === 'boolean') setRememberSession(remember)
   const { data, error } = await client.functions.invoke('login-with-id', {
     body: {
       identity_number: identityNumber.trim(),
@@ -139,12 +139,5 @@ export async function signInWithIdentity({ identityNumber, institutionId, passwo
 
 export async function signOut() {
   const { error } = await getSupabaseClient().auth.signOut()
-  if (error) throw error
-}
-
-export async function sendPasswordReset(email) {
-  const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-    redirectTo: `${window.location.origin}/login`,
-  })
   if (error) throw error
 }

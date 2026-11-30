@@ -53,6 +53,34 @@
   gap: 3px;
 }
 
+.admin-reset-password-generate {
+  margin-top: -5px;
+  text-align: right;
+}
+
+.admin-reset-password-copy {
+  display: flex;
+  gap: 9px;
+}
+
+.admin-reset-password-copy input {
+  min-width: 0;
+  flex: 1;
+  padding: 0 11px;
+  border: 1px solid #dce5dc;
+  border-radius: 8px;
+  background: #f5f7f3;
+  color: #193b2d;
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-reset-password-copy-notice {
+  margin: 8px 0 0;
+  color: #456453;
+  font-size: 11px;
+}
+
 @media (max-width: 640px) {
   .admin-access-search {
     align-items: stretch;
