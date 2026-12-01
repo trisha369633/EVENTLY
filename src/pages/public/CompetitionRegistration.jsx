@@ -5,7 +5,9 @@ import {
   createEmptyCompetitionMember,
   formatEventDateTime,
   formatFee,
+  getCustomFieldAnswerError,
   getRegistrationAvailability,
+  normalizeCustomFieldAnswers,
   normalizeCompetitionMembers,
   normalizeCustomFields,
   normalizePaymentAccounts,
@@ -185,6 +187,11 @@ function CompetitionRegistration({ event, registrationCount }) {
     setErrors((current) => ({ ...current, [key]: '' }))
   }
 
+  const updateCustomAnswer = (fieldId, value) => {
+    setAnswers((current) => ({ ...current, [fieldId]: value }))
+    setErrors((current) => ({ ...current, [`custom:${fieldId}`]: '' }))
+  }
+
   const updateMember = (index, key, value) => {
     setMembers((current) => current.map((member, memberIndex) => (
       memberIndex === index ? { ...member, [key]: value } : member
@@ -246,13 +253,8 @@ function CompetitionRegistration({ event, registrationCount }) {
       })
     }
     customFields.forEach((field) => {
-      const answer = answers[field.id]
-      if (field.required && (field.type === 'checkbox' ? answer !== true : !String(answer ?? '').trim())) {
-        nextErrors[`custom:${field.id}`] = `${field.label} is required.`
-      }
-      if (field.type === 'select' && answer && !field.options.includes(answer)) {
-        nextErrors[`custom:${field.id}`] = `Choose a valid option for ${field.label}.`
-      }
+      const fieldError = getCustomFieldAnswerError(field, answers[field.id])
+      if (fieldError) nextErrors[`custom:${field.id}`] = fieldError
     })
     setErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
@@ -281,7 +283,7 @@ function CompetitionRegistration({ event, registrationCount }) {
       const saved = await registerForEvent({
         event_id: event.id,
         ...leader,
-        form_answers: answers,
+        form_answers: normalizeCustomFieldAnswers(customFields, answers),
         competition: true,
         team_name: participation === 'team' ? teamName.trim() : null,
         competition_members: competitionMembers,
@@ -419,10 +421,11 @@ function CompetitionRegistration({ event, registrationCount }) {
             </div>}
             {customFields.length > 0 && <div className="registration-form-section"><h2>Additional information</h2><div className="form-grid">{customFields.map((field) => {
               const errorKey = `custom:${field.id}`
-              if (field.type === 'checkbox') return <label className="form-field custom-checkbox-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type="checkbox" checked={Boolean(answers[field.id])} onChange={(changeEvent) => setAnswers((current) => ({ ...current, [field.id]: changeEvent.target.checked }))} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
-              if (field.type === 'textarea') return <label className="form-field form-field-full" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><textarea rows="4" value={answers[field.id] ?? ''} onChange={(changeEvent) => setAnswers((current) => ({ ...current, [field.id]: changeEvent.target.value }))} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
-              if (field.type === 'select') return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select value={answers[field.id] ?? ''} onChange={(changeEvent) => setAnswers((current) => ({ ...current, [field.id]: changeEvent.target.value }))}><option value="">Select an option</option>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
-              return <Field key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} type={field.type} value={answers[field.id] ?? ''} onChange={(value) => setAnswers((current) => ({ ...current, [field.id]: value }))} error={errors[errorKey]} />
+              if (field.type === 'checkbox') return <label className="form-field custom-checkbox-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type="checkbox" checked={Boolean(answers[field.id])} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.checked)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+              if (field.type === 'textarea') return <label className="form-field form-field-full" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><textarea rows="4" value={answers[field.id] ?? ''} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.value)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+              if (field.type === 'select') return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select value={answers[field.id] ?? ''} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.value)} aria-invalid={Boolean(errors[errorKey])}><option value="">Select an option</option>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+              if (field.type === 'multiselect') return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select multiple size={Math.min(Math.max(field.options.length, 2), 5)} value={Array.isArray(answers[field.id]) ? answers[field.id] : []} onChange={(changeEvent) => updateCustomAnswer(field.id, [...changeEvent.target.selectedOptions].map((option) => option.value))} aria-invalid={Boolean(errors[errorKey])}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select><small>Select one or more options.</small>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+              return <Field key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} type={field.type} value={answers[field.id] ?? ''} onChange={(value) => updateCustomAnswer(field.id, value)} error={errors[errorKey]} />
             })}</div></div>}
             <div className="registration-form-actions"><button className="button button-primary" type="submit" disabled={busy || Boolean(configurationError)}>{busy ? 'Registering…' : 'Continue'}</button></div>
         </form>

@@ -141,7 +141,7 @@ export async function getAdminEventsByIds(eventIds) {
 
   const { data, error } = await getSupabaseClient()
     .from('events')
-    .select('id, title, slug, institution_id, department_id')
+    .select('id, title, slug, institution_id, department_id, custom_form_fields')
     .in('id', ids)
   if (error) throw error
   return addEventLabels(data || [])

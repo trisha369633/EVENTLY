@@ -130,8 +130,10 @@ export function slugify(value) {
 }
 
 function normalizeOptions(options) {
-  if (!Array.isArray(options)) return []
-  return options.map((option) => {
+  const values = typeof options === 'string'
+    ? options.split(',')
+    : Array.isArray(options) ? options : []
+  return values.map((option) => {
     if (typeof option === 'string') return option.trim()
     if (option && typeof option === 'object') {
       return String(option.label ?? option.value ?? '').trim()
@@ -140,21 +142,52 @@ function normalizeOptions(options) {
   }).filter(Boolean)
 }
 
+function getCustomFieldArray(value) {
+  let fields = value
+  if (typeof fields === 'string') {
+    try {
+      fields = JSON.parse(fields)
+    } catch (error) {
+      throw new Error('This event has an invalid additional-form configuration.', { cause: error })
+    }
+  }
+  if (!Array.isArray(fields) && fields && typeof fields === 'object') {
+    fields = fields.fields ?? fields.custom_form_fields ?? fields.additional_fields ?? fields.additionalFields
+  }
+  if (typeof fields === 'string') {
+    try {
+      fields = JSON.parse(fields)
+    } catch (error) {
+      throw new Error('This event has an invalid additional-form configuration.', { cause: error })
+    }
+  }
+  return fields
+}
+
 export function normalizeCustomFields(value) {
   if (value === null || value === undefined) return []
-  if (!Array.isArray(value)) throw new Error('This event has an invalid additional-form configuration.')
+  const fields = getCustomFieldArray(value)
+  if (!Array.isArray(fields)) throw new Error('This event has an invalid additional-form configuration.')
 
-  const allowedTypes = new Set(['text', 'textarea', 'number', 'select', 'checkbox'])
-  const legacyTypes = { dropdown: 'select', radio: 'select', email: 'text', phone: 'text' }
+  const allowedTypes = new Set(['text', 'textarea', 'number', 'select', 'multiselect', 'checkbox', 'url'])
+  const legacyTypes = {
+    dropdown: 'select',
+    radio: 'select',
+    email: 'text',
+    phone: 'text',
+    'multi-select': 'multiselect',
+    'multi select': 'multiselect',
+    multi_select: 'multiselect',
+  }
   const usedIds = new Set()
-  const fields = value.map((field, index) => {
+  return fields.map((field, index) => {
     if (!field || typeof field !== 'object' || Array.isArray(field)) {
       throw new Error('This event has an invalid additional-form field.')
     }
     const label = String(field.label || field.title || '').trim()
-    const storedType = String(field.type || 'text').toLowerCase()
+    const storedType = String(field.type || field.field_type || 'text').toLowerCase()
     const type = legacyTypes[storedType] || storedType
-    const baseId = String(field.id || slugify(label) || `field-${index + 1}`).trim()
+    const baseId = String(field.id || field.name || slugify(label) || `field-${index + 1}`).trim()
     if (!label || !baseId || !allowedTypes.has(type)) {
       throw new Error('This event has an unsupported additional-form field.')
     }
@@ -165,8 +198,8 @@ export function normalizeCustomFields(value) {
       suffix += 1
     }
     usedIds.add(id)
-    const options = type === 'select' ? normalizeOptions(field.options) : []
-    if (type === 'select' && !options.length) {
+    const options = ['select', 'multiselect'].includes(type) ? normalizeOptions(field.options) : []
+    if (['select', 'multiselect'].includes(type) && !options.length) {
       throw new Error(`“${label}” has no options configured.`)
     }
     return {
@@ -177,5 +210,75 @@ export function normalizeCustomFields(value) {
       options,
     }
   })
-  return fields
+}
+
+export function getCustomFieldAnswerError(field, answer) {
+  const hasValue = Array.isArray(answer)
+    ? answer.length > 0
+    : typeof answer === 'boolean' ? answer : String(answer ?? '').trim() !== ''
+  if (field.required && !hasValue) return `${field.label} is required.`
+  if (field.type === 'select' && answer && !field.options.includes(answer)) {
+    return `Choose a valid option for ${field.label}.`
+  }
+  const multiValues = Array.isArray(answer)
+    ? answer
+    : typeof answer === 'string' ? answer.split(',').map((value) => value.trim()).filter(Boolean) : []
+  if (field.type === 'multiselect' && multiValues.some((value) => !field.options.includes(value))) {
+    return `Choose valid options for ${field.label}.`
+  }
+  if (field.type === 'number' && answer !== '' && answer !== undefined && !Number.isFinite(Number(answer))) {
+    return `Enter a valid number for ${field.label}.`
+  }
+  if (field.type === 'url' && String(answer || '').trim()) {
+    try {
+      const url = new URL(String(answer).trim())
+      if (!['http:', 'https:'].includes(url.protocol)) return `Enter a valid URL for ${field.label}.`
+    } catch {
+      return `Enter a valid URL for ${field.label}.`
+    }
+  }
+  return ''
+}
+
+export function normalizeCustomFieldAnswers(fields, answers) {
+  const normalized = answers && typeof answers === 'object' && !Array.isArray(answers)
+    ? { ...answers }
+    : {}
+  fields.forEach((field) => {
+    if (field.type === 'checkbox') {
+      normalized[field.id] = normalized[field.id] === true || normalized[field.id] === 'true'
+    } else if (field.type === 'multiselect') {
+      const values = Array.isArray(normalized[field.id])
+        ? normalized[field.id]
+        : typeof normalized[field.id] === 'string'
+          ? normalized[field.id].split(',')
+          : []
+      normalized[field.id] = [...new Set(values.map((value) => String(value).trim()).filter(Boolean))]
+    }
+  })
+  return normalized
+}
+
+export function getCustomFieldAnswerEntries(fields, answers) {
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return []
+  const fieldList = getCustomFieldArray(fields)
+  const labels = new Map((Array.isArray(fieldList) ? fieldList : []).map((field) => {
+    const id = String(field?.id || field?.name || '')
+    return [id, String(field?.label || field?.title || field?.name || id)]
+  }))
+  return Object.entries(answers)
+    .filter(([, answer]) => answer !== null && answer !== undefined
+      && (typeof answer === 'boolean'
+        || (Array.isArray(answer) ? answer.length > 0 : String(answer).trim() !== '')))
+    .map(([id, answer]) => ({
+      id,
+      label: labels.get(id) || id,
+      answer: typeof answer === 'boolean'
+        ? answer ? 'Yes' : 'No'
+        : Array.isArray(answer)
+          ? answer.map(String).join(', ')
+          : typeof answer === 'object'
+            ? JSON.stringify(answer)
+            : String(answer),
+    }))
 }

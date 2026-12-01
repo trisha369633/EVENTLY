@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import StatusBadge from '../../components/StatusBadge.jsx'
-import { formatEventDateTime, formatFee } from '../../lib/eventUtils.js'
+import { formatEventDateTime, formatFee, getCustomFieldAnswerEntries } from '../../lib/eventUtils.js'
 import { getAdminEvents } from '../../services/eventService.js'
 import { getAdminRegistrations } from '../../services/registrationService.js'
 
@@ -73,20 +73,26 @@ function AllRegistrations() {
         <>
           <div className="admin-table-wrap">
             <table className="admin-table registrations-table all-registrations-table">
-              <thead><tr><th>Participant</th><th>Type / identity</th><th>Team</th><th>University</th><th>Department</th><th>Event</th><th>Registration date</th><th>Fee snapshot</th><th>Status</th></tr></thead>
-              <tbody>{registrations.map((registration) => (
-                <tr key={registration.id}>
-                  <td><strong>{registration.full_name}</strong><small><a href={`mailto:${registration.email}`}>{registration.email}</a></small><small>{registration.phone}</small></td>
-                  <td><span className="capitalize">{registration.participant_type}</span><small>{registration.identity_number || '—'}</small></td>
-                  <td>{registration.team_name || '—'}{registration.competition_members?.length > 0 && <details><summary>{registration.competition_members.length} teammate{registration.competition_members.length === 1 ? '' : 's'}</summary><ul>{registration.competition_members.map((member, index) => <li key={`${member.student_id}-${index}`}>{member.full_name} · {member.student_id} · {member.email}</li>)}</ul></details>}</td>
-                  <td>{registration.institution_name}</td>
-                  <td>{registration.department_name}</td>
-                  <td>{registration.event?.title || 'Event unavailable'}</td>
-                  <td>{formatEventDateTime(registration.registered_at)}</td>
-                  <td>{formatFee(registration.fee_amount)}</td>
-                  <td><StatusBadge status={registration.registration_status} /></td>
-                </tr>
-              ))}</tbody>
+              <thead><tr><th>Participant</th><th>Type / identity</th><th>Team</th><th>University</th><th>Department</th><th>Event</th><th>Additional answers</th><th>Registration date</th><th>Fee snapshot</th><th>Status</th></tr></thead>
+              <tbody>{registrations.map((registration) => {
+                const answers = getCustomFieldAnswerEntries(registration.event?.custom_form_fields, registration.form_answers)
+                return (
+                  <tr key={registration.id}>
+                    <td><strong>{registration.full_name}</strong><small><a href={`mailto:${registration.email}`}>{registration.email}</a></small><small>{registration.phone}</small></td>
+                    <td><span className="capitalize">{registration.participant_type}</span><small>{registration.identity_number || '—'}</small></td>
+                    <td>{registration.team_name || '—'}{registration.competition_members?.length > 0 && <details><summary>{registration.competition_members.length} teammate{registration.competition_members.length === 1 ? '' : 's'}</summary><ul>{registration.competition_members.map((member, index) => <li key={`${member.student_id}-${index}`}>{member.full_name} · {member.student_id} · {member.email}</li>)}</ul></details>}</td>
+                    <td>{registration.institution_name}</td>
+                    <td>{registration.department_name}</td>
+                    <td>{registration.event?.title || 'Event unavailable'}</td>
+                    <td>{answers.length
+                      ? <details className="answers-details"><summary>View {answers.length} answer{answers.length === 1 ? '' : 's'}</summary><dl>{answers.map((answer) => <div key={answer.id}><dt>{answer.label}</dt><dd>{answer.answer}</dd></div>)}</dl></details>
+                      : '—'}</td>
+                    <td>{formatEventDateTime(registration.registered_at)}</td>
+                    <td>{formatFee(registration.fee_amount)}</td>
+                    <td><StatusBadge status={registration.registration_status} /></td>
+                  </tr>
+                )
+              })}</tbody>
             </table>
           </div>
           {pageCount > 1 && <div className="admin-pagination"><span>Page {page + 1} of {pageCount}</span><div><button className="button button-outline button-small" type="button" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button><button className="button button-outline button-small" type="button" disabled={page + 1 >= pageCount} onClick={() => setPage((value) => value + 1)}>Next</button></div></div>}

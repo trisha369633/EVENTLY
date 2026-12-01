@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import ReportDateFilter from '../../components/admin/ReportDateFilter.jsx'
 import ReportExportButtons from '../../components/admin/ReportExportButtons.jsx'
+import { getCustomFieldAnswerEntries } from '../../lib/eventUtils.js'
 import { formatReportDate, formatReportNumber, getReportDateBounds } from '../../lib/reportUtils.js'
 import { getAdminReportEvents, getAllAdminPaymentReportRows, getReportUnavailableMessage } from '../../services/adminReportService.js'
 import { getAdminEventTickets } from '../../services/ticketService.js'
@@ -49,6 +50,12 @@ function participantExportRows(participants) {
     department: participant.departmentName,
     registrations: participant.registrations.length,
     events: [...new Set(participant.registrations.map((row) => row.event?.title).filter(Boolean))].join('; '),
+    additionalAnswers: participant.registrations.map((registration) => {
+      const answers = getCustomFieldAnswerEntries(registration.event?.custom_form_fields, registration.form_answers)
+      return answers.length
+        ? `${registration.event?.title || 'Event'}: ${answers.map((answer) => `${answer.label}: ${answer.answer}`).join('; ')}`
+        : ''
+    }).filter(Boolean).join(' | '),
     latestStatus: participant.registrations[0]?.registration_status || '—',
   }))
 }
@@ -62,6 +69,7 @@ const exportColumns = [
   { key: 'department', label: 'Department' },
   { key: 'registrations', label: 'Matching registrations' },
   { key: 'events', label: 'Events' },
+  { key: 'additionalAnswers', label: 'Additional registration answers' },
   { key: 'latestStatus', label: 'Latest registration status' },
 ]
 
@@ -270,11 +278,12 @@ function Participants() {
                 {detail.paymentError && <p className="inline-notice" role="status">{detail.paymentError}</p>}
                 {detail.ticketError && <p className="inline-notice" role="status">{detail.ticketError}</p>}
                 <h3>Registration history</h3>
-                {!detail.registrations.length ? <p>No registration history is available.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Event</th><th>Registered</th><th>Registration</th><th>Payment</th><th>Ticket</th></tr></thead><tbody>
+                {!detail.registrations.length ? <p>No registration history is available.</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Event</th><th>Registered</th><th>Registration</th><th>Payment</th><th>Ticket</th><th>Additional answers</th></tr></thead><tbody>
                   {detail.registrations.map((registration) => {
                     const payment = detailPaymentByRegistration.get(String(registration.id))
                     const ticket = detailTicketByEvent.get(String(registration.event_id))
-                    return <tr key={registration.id}><td>{registration.event?.title || 'Event unavailable'}</td><td>{formatReportDate(registration.registered_at, { dateStyle: 'medium', timeStyle: 'short' })}</td><td className="capitalize">{registration.registration_status}</td><td className="capitalize">{payment?.payment_status || (detail.paymentError ? 'unavailable' : Number(registration.fee_amount) > 0 ? 'not submitted' : 'not required')}</td><td className="capitalize">{ticket?.ticket_status || (detail.ticketError ? 'unavailable' : 'not issued')}</td></tr>
+                    const answers = getCustomFieldAnswerEntries(registration.event?.custom_form_fields, registration.form_answers)
+                    return <tr key={registration.id}><td>{registration.event?.title || 'Event unavailable'}</td><td>{formatReportDate(registration.registered_at, { dateStyle: 'medium', timeStyle: 'short' })}</td><td className="capitalize">{registration.registration_status}</td><td className="capitalize">{payment?.payment_status || (detail.paymentError ? 'unavailable' : Number(registration.fee_amount) > 0 ? 'not submitted' : 'not required')}</td><td className="capitalize">{ticket?.ticket_status || (detail.ticketError ? 'unavailable' : 'not issued')}</td><td>{answers.length ? <details className="answers-details"><summary>View {answers.length} answer{answers.length === 1 ? '' : 's'}</summary><dl>{answers.map((answer) => <div key={answer.id}><dt>{answer.label}</dt><dd>{answer.answer}</dd></div>)}</dl></details> : '—'}</td></tr>
                   })}
                 </tbody></table></div>}
               </>

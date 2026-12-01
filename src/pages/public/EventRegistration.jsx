@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import CompetitionRegistration from './CompetitionRegistration.jsx'
 import { useAuth } from '../../context/useAuth.js'
-import { formatEventDateTime, formatFee, getRegistrationAvailability, normalizeCustomFields } from '../../lib/eventUtils.js'
+import {
+  formatEventDateTime,
+  formatFee,
+  getCustomFieldAnswerError,
+  getRegistrationAvailability,
+  normalizeCustomFieldAnswers,
+  normalizeCustomFields,
+} from '../../lib/eventUtils.js'
 import { navigate } from '../../lib/navigation.js'
 import {
   getPublishedEventBySlug,
@@ -358,16 +365,8 @@ function EventRegistration({ slug }) {
       nextErrors.department_id = 'Select an active department.'
     }
     customFields.forEach((field) => {
-      const answer = answers[field.id]
-      if (field.required && (field.type === 'checkbox' ? answer !== true : !String(answer ?? '').trim())) {
-        nextErrors[`custom:${field.id}`] = `${field.label} is required.`
-      }
-      if (field.type === 'number' && answer !== '' && answer !== undefined && !Number.isFinite(Number(answer))) {
-        nextErrors[`custom:${field.id}`] = `Enter a valid number for ${field.label}.`
-      }
-      if (field.type === 'select' && answer && !field.options.includes(answer)) {
-        nextErrors[`custom:${field.id}`] = `Choose a valid option for ${field.label}.`
-      }
+      const fieldError = getCustomFieldAnswerError(field, answers[field.id])
+      if (fieldError) nextErrors[`custom:${field.id}`] = fieldError
     })
     if (bringingGuests) {
       if (!guests.length) nextErrors.guests = 'Add at least one guest or turn off guest registration.'
@@ -439,7 +438,7 @@ function EventRegistration({ slug }) {
       const registrationData = {
         event_id: event.id,
         ...values,
-        form_answers: answers,
+        form_answers: normalizeCustomFieldAnswers(customFields, answers),
         guests: bringingGuests ? guests.map((guest) => ({
           full_name: guest.full_name.trim(),
           relationship: guest.relationship,
@@ -671,6 +670,10 @@ function EventRegistration({ slug }) {
                   }
                   if (field.type === 'select') {
                     return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select value={answers[field.id] ?? ''} onChange={(event) => update(event.target.value)} aria-invalid={Boolean(errors[errorKey])}><option value="">Select an option</option>{field.options.map((option) => <option key={`${field.id}-${option}`} value={option}>{option}</option>)}</select>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+                  }
+                  if (field.type === 'multiselect') {
+                    const selectedOptions = Array.isArray(answers[field.id]) ? answers[field.id] : []
+                    return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select multiple size={Math.min(Math.max(field.options.length, 2), 5)} value={selectedOptions} onChange={(event) => update([...event.target.selectedOptions].map((option) => option.value))} aria-invalid={Boolean(errors[errorKey])}>{field.options.map((option) => <option key={`${field.id}-${option}`} value={option}>{option}</option>)}</select><small>Select one or more options.</small>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
                   }
                   return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type={field.type} value={answers[field.id] ?? ''} onChange={(event) => update(event.target.value)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
                 })}

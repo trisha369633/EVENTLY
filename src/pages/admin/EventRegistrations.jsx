@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import StatusBadge from '../../components/StatusBadge.jsx'
-import { formatEventDate, formatFee, formatEventDateTime } from '../../lib/eventUtils.js'
+import {
+  formatEventDate,
+  formatFee,
+  formatEventDateTime,
+  getCustomFieldAnswerEntries,
+} from '../../lib/eventUtils.js'
 import { getAdminEventById } from '../../services/eventService.js'
 import { getEventRegistrations } from '../../services/registrationService.js'
 import { getSupabaseClient } from '../../lib/supabase.js'
@@ -55,11 +60,6 @@ function EventRegistrations({ eventId }) {
   }, [eventId])
 
   const visibleRegistrations = registrations.filter((item) => filter === 'all' || item.registration_status === filter)
-  const customFieldLabels = new Map((event?.custom_form_fields || []).flatMap((field) => [
-    [field.id, field.label || field.title || field.id],
-    ...(field.name ? [[field.name, field.label || field.title || field.name]] : []),
-  ]))
-
   return (
     <section className="admin-page">
       <a className="back-link admin-back-link" href="/admin/events"><span aria-hidden="true">←</span> Event management</a>
@@ -82,8 +82,9 @@ function EventRegistrations({ eventId }) {
               <table className="admin-table registrations-table">
                 <thead><tr><th>Participant</th><th>Type / ID</th><th>Team</th><th>University / Department</th><th>Fee</th><th>Status</th><th>Registered</th><th>Additional answers</th></tr></thead>
                 <tbody>
-                  {visibleRegistrations.map((registration) => (
-                    <tr key={registration.id}>
+                  {visibleRegistrations.map((registration) => {
+                    const answers = getCustomFieldAnswerEntries(event?.custom_form_fields, registration.form_answers)
+                    return <tr key={registration.id}>
                       <td><strong>{registration.full_name}</strong><small><a href={`mailto:${registration.email}`}>{registration.email}</a></small><small>{registration.phone}</small></td>
                       <td>{registration.participant_type}<small>{registration.identity_number}</small></td>
                       <td>{registration.team_name || '—'}{registration.competition_members?.length > 0 && <details><summary>{registration.competition_members.length} teammate{registration.competition_members.length === 1 ? '' : 's'}</summary><ul>{registration.competition_members.map((member, index) => <li key={`${member.student_id}-${index}`}>{member.full_name} · {member.student_id} · {member.email}</li>)}</ul></details>}</td>
@@ -91,11 +92,11 @@ function EventRegistrations({ eventId }) {
                       <td>{formatFee(registration.fee_amount)}</td>
                       <td><StatusBadge status={registration.registration_status} /></td>
                       <td>{formatEventDate(registration.registered_at, { month: 'short', day: 'numeric', year: 'numeric' })}</td>
-                      <td>{Object.entries(registration.form_answers || {}).some(([, value]) => value !== null && value !== undefined && value !== false && String(value).trim() !== '')
-                        ? <details className="answers-details"><summary>View answers</summary><dl>{Object.entries(registration.form_answers).filter(([, value]) => value !== null && value !== undefined && value !== false && String(value).trim() !== '').map(([key, value]) => <div key={key}><dt>{customFieldLabels.get(key) || key}</dt><dd>{value === true ? 'Yes' : String(value)}</dd></div>)}</dl></details>
+                      <td>{answers.length
+                        ? <details className="answers-details"><summary>View {answers.length} answer{answers.length === 1 ? '' : 's'}</summary><dl>{answers.map((answer) => <div key={answer.id}><dt>{answer.label}</dt><dd>{answer.answer}</dd></div>)}</dl></details>
                         : '—'}</td>
                     </tr>
-                  ))}
+                  })}
                 </tbody>
               </table>
             </div>

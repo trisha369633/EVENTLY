@@ -11,7 +11,7 @@ import {
 import { listDepartments, listInstitutions } from '../../services/profileService.js'
 
 const modes = ['offline', 'online', 'hybrid']
-const fieldTypes = ['text', 'textarea', 'number', 'select', 'checkbox']
+const fieldTypes = ['text', 'textarea', 'number', 'select', 'multiselect', 'checkbox', 'url']
 const createEventDraftStorageKey = (listingType) => `evently:/admin/${listingType}s/create:draft`
 
 function readCreateEventDraft(listingType) {
@@ -111,32 +111,19 @@ function normalizeCompetitionValues(values) {
 }
 
 function initialCustomFields(event) {
-  if (!Array.isArray(event?.custom_form_fields)) return []
-  const usedIds = new Set()
-  return event.custom_form_fields.map((field, index) => {
-    const label = String(field.label || field.title || '')
-    const baseId = String(field.id || slugify(label) || `field-${index + 1}`)
-    let id = baseId
-    let suffix = 2
-    while (usedIds.has(id)) {
-      id = `${baseId}-${suffix}`
-      suffix += 1
-    }
-    usedIds.add(id)
-    const storedType = String(field.type || 'text').toLowerCase()
-    const type = ({ dropdown: 'select', radio: 'select', email: 'text', phone: 'text' })[storedType] || storedType
-    const options = Array.isArray(field.options)
-      ? field.options.map((option) => typeof option === 'string' ? option : option?.label || option?.value || '').join(', ')
-      : ''
-    const preserveId = field.preserveId ?? !field.localId
+  const savedFields = event?.custom_form_fields ?? event?.additional_fields ?? event?.additionalFields
+  const savedFieldArray = Array.isArray(savedFields) ? savedFields : []
+  return normalizeCustomFields(savedFields).map((field, index) => {
+    const savedField = savedFieldArray[index] || {}
+    const preserveId = savedField.preserveId ?? !savedField.localId
     return {
-      id,
-      localId: field.localId || id,
+      id: field.id,
+      localId: savedField.localId || field.id,
       preserveId,
-      label,
-      type: fieldTypes.includes(type) ? type : 'text',
-      required: Boolean(field.required),
-      options,
+      label: field.label,
+      type: field.type,
+      required: field.required,
+      options: field.options.join(', '),
     }
   })
 }
@@ -160,7 +147,7 @@ function getCustomFieldPayload(fields) {
     label: field.label,
     type: field.type,
     required: field.required,
-    options: field.type === 'select'
+    options: ['select', 'multiselect'].includes(field.type)
       ? field.options.split(',').map((option) => option.trim()).filter(Boolean)
       : [],
   })))
@@ -180,6 +167,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
     normalizePaymentAccounts(savedDraft?.paymentAccounts ?? event?.payment_accounts, { includeEmpty: true })
   ))
   const [customFields, setCustomFields] = useState(() => initialCustomFields({
+    ...event,
     custom_form_fields: savedDraft?.customFields ?? event?.custom_form_fields,
   }))
   const [institutions, setInstitutions] = useState([])
@@ -662,7 +650,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
           <div className="custom-field-editor" key={field.localId}>
             <label className="form-field"><span>Field label</span><input required value={field.label} onChange={(event) => updateCustomFieldLabel(field.localId, event.target.value)} /></label>
             <label className="form-field"><span>Field type</span><select value={field.type} onChange={(event) => updateCustomField(field.localId, { type: event.target.value })}>{fieldTypes.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
-            {field.type === 'select' && <label className="form-field form-field-full"><span>Options (comma separated)</span><input value={field.options} onChange={(event) => updateCustomField(field.localId, { options: event.target.value })} placeholder="S, M, L, XL" /></label>}
+            {['select', 'multiselect'].includes(field.type) && <label className="form-field form-field-full"><span>Options (comma separated)</span><input value={field.options} onChange={(event) => updateCustomField(field.localId, { options: event.target.value })} placeholder="S, M, L, XL" /></label>}
             <label className="check-option"><input type="checkbox" checked={field.required} onChange={(event) => updateCustomField(field.localId, { required: event.target.checked })} /><span>Required</span></label>
             <button type="button" className="inline-button custom-field-remove" onClick={() => {
               setCustomFields((current) => current.filter((item) => item.localId !== field.localId))
