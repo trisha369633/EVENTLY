@@ -5504,6 +5504,50 @@ body:has(.admin-layout) .site-footer {
   font-size: 12px;
 }
 
+.event-wise-volunteer-page {
+  display: grid;
+  gap: 18px;
+  padding-top: 8px;
+}
+
+.event-wise-volunteer-section .distribution-section-heading {
+  align-items: flex-start;
+}
+
+.event-wise-volunteer-table {
+  min-width: 980px;
+}
+
+.event-wise-volunteer-table td small,
+.event-wise-volunteer-names small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.event-wise-volunteer-names {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.event-wise-volunteer-names > span {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbfcfa;
+}
+
+.event-wise-volunteer-management-row > td {
+  padding: 0;
+  background: #f6f9f7;
+}
+
+.event-wise-volunteer-management-row .distribution-inline-assignment {
+  padding: 18px;
+}
+
 .distribution-permissions-row > td {
   padding: 0;
   background: #f6f9f7;

@@ -86,7 +86,7 @@ async function inBatches(values, batchSize, worker) {
   return results
 }
 
-export async function getAdminVolunteerActivityData() {
+export async function getAdminEventVolunteerData() {
   await requireSuperAdmin()
   const [events, volunteers] = await Promise.all([
     getAdminEvents(),
@@ -97,6 +97,11 @@ export async function getAdminVolunteerActivityData() {
     eventTitle: event.title,
     assignments: await getEventTicketAssignments(event.id),
   }))
+  return { events, volunteers, eventAssignments }
+}
+
+export async function getAdminVolunteerActivityData() {
+  const { events, volunteers, eventAssignments } = await getAdminEventVolunteerData()
   let distributionItems = null
   let distributionError = ''
   let itemAssignments = []

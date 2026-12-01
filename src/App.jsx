@@ -31,6 +31,7 @@ const ParticipantSearch = lazy(() => import('./pages/admin/Participants.jsx'))
 const BenefitReports = lazy(() => import('./pages/admin/Benefits.jsx'))
 const VolunteerReports = lazy(() => import('./pages/admin/Volunteers.jsx'))
 const VolunteerManagement = lazy(() => import('./pages/admin/VolunteerManagement.jsx'))
+const EventWiseVolunteers = lazy(() => import('./pages/admin/EventWiseVolunteers.jsx'))
 const Organizations = lazy(() => import('./pages/admin/Organizations.jsx'))
 const AdminSettings = lazy(() => import('./pages/admin/Settings.jsx'))
 const AdminAccess = lazy(() => import('./pages/admin/AdminAccess.jsx'))
@@ -139,6 +140,8 @@ function App() {
     page = <AdminRoute><VolunteerReports /></AdminRoute>
   } else if (path === '/admin/volunteer-management') {
     page = <AdminRoute><VolunteerManagement /></AdminRoute>
+  } else if (path === '/admin/event-volunteers') {
+    page = <AdminRoute><EventWiseVolunteers /></AdminRoute>
   } else if (path === '/admin/participants') {
     page = <AdminRoute><ParticipantSearch /></AdminRoute>
   } else if (path === '/admin/ticket-scanner') {
