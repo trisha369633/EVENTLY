@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
+import { CustomRegistrationFieldControl } from '../../components/CustomRegistrationFieldControls.jsx'
 import CompetitionRegistration from './CompetitionRegistration.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import {
@@ -662,18 +663,20 @@ function EventRegistration({ slug }) {
                     setAnswers((current) => ({ ...current, [field.id]: value }))
                     setErrors((current) => ({ ...current, [errorKey]: '' }))
                   }
-                  if (field.type === 'checkbox') {
-                    return <label className="form-field custom-checkbox-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type="checkbox" checked={Boolean(answers[field.id])} onChange={(event) => update(event.target.checked)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+                  if (field.type === 'checkbox' || field.type === 'multiselect') {
+                    return <CustomRegistrationFieldControl
+                      key={field.id}
+                      field={field}
+                      value={answers[field.id]}
+                      onChange={update}
+                      error={errors[errorKey]}
+                    />
                   }
                   if (field.type === 'textarea') {
                     return <label className="form-field form-field-full" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><textarea rows="4" value={answers[field.id] ?? ''} onChange={(event) => update(event.target.value)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
                   }
                   if (field.type === 'select') {
                     return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select value={answers[field.id] ?? ''} onChange={(event) => update(event.target.value)} aria-invalid={Boolean(errors[errorKey])}><option value="">Select an option</option>{field.options.map((option) => <option key={`${field.id}-${option}`} value={option}>{option}</option>)}</select>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
-                  }
-                  if (field.type === 'multiselect') {
-                    const selectedOptions = Array.isArray(answers[field.id]) ? answers[field.id] : []
-                    return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select multiple size={Math.min(Math.max(field.options.length, 2), 5)} value={selectedOptions} onChange={(event) => update([...event.target.selectedOptions].map((option) => option.value))} aria-invalid={Boolean(errors[errorKey])}>{field.options.map((option) => <option key={`${field.id}-${option}`} value={option}>{option}</option>)}</select><small>Select one or more options.</small>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
                   }
                   return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type={field.type} value={answers[field.id] ?? ''} onChange={(event) => update(event.target.value)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
                 })}

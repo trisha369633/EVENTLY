@@ -288,6 +288,145 @@
   height: 18px;
 }
 
+.custom-checkbox-declaration,
+.custom-multiselect-single {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 11px 12px;
+  margin: 0 0 13px;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fbfcfa;
+  cursor: pointer;
+}
+
+.custom-checkbox-declaration input[type='checkbox'],
+.custom-checkbox-statement input[type='checkbox'],
+.custom-multiselect-option input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+
+.custom-checkbox-declaration-text,
+.custom-checkbox-statement span,
+.custom-multiselect-option span {
+  min-width: 0;
+  color: #34443a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.65;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.custom-checkbox-declaration .field-error,
+.custom-multiselect-single .field-error {
+  grid-column: 2;
+}
+
+.custom-multiselect-single-label {
+  grid-column: 1 / -1;
+  color: #34443a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.custom-checkbox-statement {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.custom-multiselect {
+  position: relative;
+  min-width: 0;
+  margin-bottom: 13px;
+}
+
+.custom-multiselect-trigger {
+  display: flex;
+  width: 100%;
+  min-height: 45px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border: 1px solid #d7e0d8;
+  border-radius: 7px;
+  background: #fff;
+  color: #34443a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.custom-multiselect-trigger:focus-visible,
+.custom-multiselect-trigger[aria-invalid='true'] {
+  border-color: var(--green-mid);
+  outline: 2px solid rgba(27, 91, 61, 0.12);
+}
+
+.custom-multiselect-chevron {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  transform: rotate(45deg) translateY(-2px);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+}
+
+.custom-multiselect-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 5px);
+  right: 0;
+  left: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(18, 61, 43, 0.14);
+}
+
+.custom-multiselect-options {
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.custom-multiselect-option {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.custom-multiselect-option:hover {
+  background: #f3f7f3;
+}
+
+.custom-multiselect-done {
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: #f7faf7;
+  color: var(--green);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .registration-summary-card {
   position: sticky;
   top: 96px;

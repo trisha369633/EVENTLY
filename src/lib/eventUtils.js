@@ -207,15 +207,20 @@ export function normalizeCustomFields(value) {
       label,
       type,
       required: field.required === true,
+      statement: String(field.statement ?? field.checkbox_statement ?? field.checkboxText ?? '').trim(),
       options,
     }
   })
 }
 
 export function getCustomFieldAnswerError(field, answer) {
-  const hasValue = Array.isArray(answer)
-    ? answer.length > 0
-    : typeof answer === 'boolean' ? answer : String(answer ?? '').trim() !== ''
+  const hasValue = field.type === 'checkbox'
+    ? answer === true || (typeof answer === 'string'
+      && Boolean(answer.trim())
+      && !['false', '0', 'no'].includes(answer.trim().toLowerCase()))
+    : Array.isArray(answer)
+      ? answer.length > 0
+      : typeof answer === 'boolean' ? answer : String(answer ?? '').trim() !== ''
   if (field.required && !hasValue) return `${field.label} is required.`
   if (field.type === 'select' && answer && !field.options.includes(answer)) {
     return `Choose a valid option for ${field.label}.`
@@ -246,13 +251,26 @@ export function normalizeCustomFieldAnswers(fields, answers) {
     : {}
   fields.forEach((field) => {
     if (field.type === 'checkbox') {
-      normalized[field.id] = normalized[field.id] === true || normalized[field.id] === 'true'
+      const answer = normalized[field.id]
+      if (typeof answer === 'boolean') return
+      if (typeof answer === 'string') {
+        const normalizedAnswer = answer.trim().toLowerCase()
+        if (['true', 'false'].includes(normalizedAnswer)) {
+          normalized[field.id] = normalizedAnswer === 'true'
+        } else if (!answer.trim()) {
+          normalized[field.id] = false
+        }
+      } else {
+        normalized[field.id] = false
+      }
     } else if (field.type === 'multiselect') {
       const values = Array.isArray(normalized[field.id])
         ? normalized[field.id]
         : typeof normalized[field.id] === 'string'
           ? normalized[field.id].split(',')
-          : []
+          : normalized[field.id] === true && field.options.length === 1
+            ? [field.options[0]]
+            : []
       normalized[field.id] = [...new Set(values.map((value) => String(value).trim()).filter(Boolean))]
     }
   })
@@ -264,7 +282,10 @@ export function getCustomFieldAnswerEntries(fields, answers) {
   const fieldList = getCustomFieldArray(fields)
   const labels = new Map((Array.isArray(fieldList) ? fieldList : []).map((field) => {
     const id = String(field?.id || field?.name || '')
-    return [id, String(field?.label || field?.title || field?.name || id)]
+    const label = field?.type === 'checkbox'
+      ? field.statement || field.checkbox_statement || field.checkboxText
+      : ''
+    return [id, String(label || field?.label || field?.title || field?.name || id)]
   }))
   return Object.entries(answers)
     .filter(([, answer]) => answer !== null && answer !== undefined

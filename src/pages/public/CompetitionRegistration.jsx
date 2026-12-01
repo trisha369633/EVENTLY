@@ -12,6 +12,7 @@ import {
   normalizeCustomFields,
   normalizePaymentAccounts,
 } from '../../lib/eventUtils.js'
+import { CustomRegistrationFieldControl } from '../../components/CustomRegistrationFieldControls.jsx'
 import { ensureCompetitionGuestRegistrationEnabled } from '../../services/eventService.js'
 import { getUserIdentity } from '../../services/identityService.js'
 import { getProfile, listDepartments, listInstitutions, resolveOrganizationId } from '../../services/profileService.js'
@@ -421,10 +422,17 @@ function CompetitionRegistration({ event, registrationCount }) {
             </div>}
             {customFields.length > 0 && <div className="registration-form-section"><h2>Additional information</h2><div className="form-grid">{customFields.map((field) => {
               const errorKey = `custom:${field.id}`
-              if (field.type === 'checkbox') return <label className="form-field custom-checkbox-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><input type="checkbox" checked={Boolean(answers[field.id])} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.checked)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
+              if (field.type === 'checkbox' || field.type === 'multiselect') {
+                return <CustomRegistrationFieldControl
+                  key={field.id}
+                  field={field}
+                  value={answers[field.id]}
+                  onChange={(value) => updateCustomAnswer(field.id, value)}
+                  error={errors[errorKey]}
+                />
+              }
               if (field.type === 'textarea') return <label className="form-field form-field-full" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><textarea rows="4" value={answers[field.id] ?? ''} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.value)} aria-invalid={Boolean(errors[errorKey])} />{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
               if (field.type === 'select') return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select value={answers[field.id] ?? ''} onChange={(changeEvent) => updateCustomAnswer(field.id, changeEvent.target.value)} aria-invalid={Boolean(errors[errorKey])}><option value="">Select an option</option>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
-              if (field.type === 'multiselect') return <label className="form-field" key={field.id}><span>{field.label}{field.required ? ' *' : ''}</span><select multiple size={Math.min(Math.max(field.options.length, 2), 5)} value={Array.isArray(answers[field.id]) ? answers[field.id] : []} onChange={(changeEvent) => updateCustomAnswer(field.id, [...changeEvent.target.selectedOptions].map((option) => option.value))} aria-invalid={Boolean(errors[errorKey])}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select><small>Select one or more options.</small>{errors[errorKey] && <small className="field-error">{errors[errorKey]}</small>}</label>
               return <Field key={field.id} label={`${field.label}${field.required ? ' *' : ''}`} type={field.type} value={answers[field.id] ?? ''} onChange={(value) => updateCustomAnswer(field.id, value)} error={errors[errorKey]} />
             })}</div></div>}
             <div className="registration-form-actions"><button className="button button-primary" type="submit" disabled={busy || Boolean(configurationError)}>{busy ? 'Registering…' : 'Continue'}</button></div>

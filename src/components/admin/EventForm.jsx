@@ -123,6 +123,7 @@ function initialCustomFields(event) {
       label: field.label,
       type: field.type,
       required: field.required,
+      statement: field.statement,
       options: field.options.join(', '),
     }
   })
@@ -147,6 +148,7 @@ function getCustomFieldPayload(fields) {
     label: field.label,
     type: field.type,
     required: field.required,
+    statement: field.type === 'checkbox' ? field.statement.trim() : '',
     options: ['select', 'multiselect'].includes(field.type)
       ? field.options.split(',').map((option) => option.trim()).filter(Boolean)
       : [],
@@ -340,6 +342,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
       label: '',
       type: 'text',
       required: false,
+      statement: '',
       options: '',
     }])
     setErrors((current) => ({ ...current, customFields: '' }))
@@ -651,6 +654,7 @@ function EventForm({ event = null, listingType = 'event', onSaved }) {
             <label className="form-field"><span>Field label</span><input required value={field.label} onChange={(event) => updateCustomFieldLabel(field.localId, event.target.value)} /></label>
             <label className="form-field"><span>Field type</span><select value={field.type} onChange={(event) => updateCustomField(field.localId, { type: event.target.value })}>{fieldTypes.map((type) => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
             {['select', 'multiselect'].includes(field.type) && <label className="form-field form-field-full"><span>Options (comma separated)</span><input value={field.options} onChange={(event) => updateCustomField(field.localId, { options: event.target.value })} placeholder="S, M, L, XL" /></label>}
+            {field.type === 'checkbox' && <label className="form-field form-field-full"><span>Checkbox statement / text</span><input value={field.statement} onChange={(event) => updateCustomField(field.localId, { statement: event.target.value })} placeholder={field.label || 'Enter the declaration or agreement text'} /></label>}
             <label className="check-option"><input type="checkbox" checked={field.required} onChange={(event) => updateCustomField(field.localId, { required: event.target.checked })} /><span>Required</span></label>
             <button type="button" className="inline-button custom-field-remove" onClick={() => {
               setCustomFields((current) => current.filter((item) => item.localId !== field.localId))
