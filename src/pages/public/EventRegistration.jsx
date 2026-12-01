@@ -10,7 +10,7 @@ import {
   getEventGuestSettings,
 } from '../../services/eventService.js'
 import { getUserIdentity } from '../../services/identityService.js'
-import { getProfile, listDepartments, listInstitutions } from '../../services/profileService.js'
+import { getProfile, listDepartments, listInstitutions, resolveOrganizationId } from '../../services/profileService.js'
 import { completeEventRegistration, getRegistrationByEvent, registerForEvent } from '../../services/registrationService.js'
 
 const participantTypes = ['student', 'teacher', 'alumni']
@@ -198,32 +198,35 @@ function EventRegistration({ slug }) {
       .then(async ([nextProfile, identity, nextInstitutions, existingRegistration]) => {
         if (!active) return
         setLookupError('')
-        setInstitutions(nextInstitutions)
         if (!nextInstitutions.length) setLookupError('No active universities are available for registration. Contact the platform administrator.')
         setRegistration(existingRegistration)
-        setDepartments([])
         const nextProfileType = String(identity?.identity_type || '').toLowerCase()
         setProfileType(nextProfileType)
+        const institutionId = resolveOrganizationId(
+          nextInstitutions,
+          existingRegistration?.institution_id || identity?.institution_id || nextProfile?.institution_id,
+          nextProfile?.university || nextProfile?.institution || nextProfile?.institution_name,
+        )
+        const nextDepartments = institutionId ? await listDepartments(institutionId) : []
+        const departmentId = resolveOrganizationId(
+          nextDepartments,
+          existingRegistration?.department_id || identity?.department_id || nextProfile?.department_id,
+          nextProfile?.department || nextProfile?.department_name,
+        )
+        if (!active) return
+        setInstitutions(nextInstitutions)
+        setDepartments(nextDepartments)
         const nextValues = {
           full_name: nextProfile?.full_name || '',
           email: nextProfile?.email || user.email || '',
           phone: nextProfile?.phone || '',
           participant_type: allowedParticipantTypes.includes(nextProfileType) ? nextProfileType : '',
-          institution_id: identity?.institution_id || '',
-          department_id: identity?.department_id || '',
+          institution_id: institutionId,
+          department_id: departmentId,
           identity_number: identity?.identity_number || '',
         }
         setValues(nextValues)
-        if (nextValues.institution_id) {
-          const nextDepartments = await listDepartments(nextValues.institution_id)
-          if (active) {
-            setDepartments(nextDepartments)
-            if (!nextDepartments.length) {
-              setValues((current) => ({ ...current, department_id: '' }))
-              setLookupError('No active departments are available for this university.')
-            }
-          }
-        }
+        if (institutionId && !nextDepartments.length) setLookupError('No active departments are available for this university.')
       })
       .catch((loadError) => {
         if (active) {
@@ -348,10 +351,10 @@ function EventRegistration({ slug }) {
     }
     if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) nextErrors.email = 'Enter a valid email address.'
     if (values.phone && !/^[+\d\s().-]{8,20}$/.test(values.phone)) nextErrors.phone = 'Enter a valid phone number.'
-    if (values.institution_id && !institutions.some((institution) => institution.id === values.institution_id)) {
+    if (values.institution_id && !institutions.some((institution) => String(institution.id) === String(values.institution_id))) {
       nextErrors.institution_id = 'Select an active university.'
     }
-    if (values.department_id && !departments.some((department) => department.id === values.department_id)) {
+    if (values.department_id && !departments.some((department) => String(department.id) === String(values.department_id))) {
       nextErrors.department_id = 'Select an active department.'
     }
     customFields.forEach((field) => {

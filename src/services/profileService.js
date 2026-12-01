@@ -4,7 +4,7 @@ import { requireSuperAdmin } from './roleService.js'
 export async function getProfile(userId) {
   const { data, error } = await getSupabaseClient()
     .from('profiles')
-    .select('id, full_name, email, phone, avatar_url, created_at, updated_at')
+    .select('*')
     .eq('id', userId)
     .maybeSingle()
 
@@ -38,7 +38,7 @@ export async function listDepartments(institutionId) {
 export async function getParticipantProfileEditorData(userId) {
   const client = getSupabaseClient()
   const [profileResult, identityResult, institutionsResult, departmentsResult] = await Promise.all([
-    client.from('profiles').select('id, full_name, email, phone').eq('id', userId).maybeSingle(),
+    client.from('profiles').select('*').eq('id', userId).maybeSingle(),
     client.from('user_identities')
       .select('id, identity_type, institution_id, department_id, identity_number, is_verified')
       .eq('user_id', userId)
@@ -61,6 +61,17 @@ export async function getParticipantProfileEditorData(userId) {
     institutions: institutionsResult.data || [],
     departments: departmentsResult.data || [],
   }
+}
+
+export function resolveOrganizationId(options, preferredId, fallbackName = '') {
+  const preferred = String(preferredId ?? '').trim()
+  const byId = options.find((option) => String(option.id) === preferred)
+  if (byId) return String(byId.id)
+
+  const targetName = String(fallbackName || preferred).trim().toLowerCase()
+  if (!targetName) return ''
+  const byName = options.find((option) => String(option.name || '').trim().toLowerCase() === targetName)
+  return byName ? String(byName.id) : ''
 }
 
 export async function saveParticipantProfileIdentity(input) {

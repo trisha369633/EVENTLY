@@ -12,7 +12,7 @@ import {
 } from '../../lib/eventUtils.js'
 import { ensureCompetitionGuestRegistrationEnabled } from '../../services/eventService.js'
 import { getUserIdentity } from '../../services/identityService.js'
-import { getProfile, listDepartments, listInstitutions } from '../../services/profileService.js'
+import { getProfile, listDepartments, listInstitutions, resolveOrganizationId } from '../../services/profileService.js'
 import {
   getMyCompetitionRegistration,
   registerForEvent,
@@ -118,7 +118,6 @@ function CompetitionRegistration({ event, registrationCount }) {
           savedRegistration = { ...savedRegistration, fee_amount: feeAmount }
         }
         if (!active) return
-        setInstitutions(institutionRows)
         setRegistration(savedRegistration)
         setTeamName(savedRegistration?.team_name || '')
         setMembers(savedMembers)
@@ -129,17 +128,29 @@ function CompetitionRegistration({ event, registrationCount }) {
         setExistingPaymentStatus(existingPayment?.payment_status || '')
         setPaymentSubmitted(['pending', 'approved'].includes(existingPayment?.payment_status))
         if (requestedRegistrationId && requestedStep === 'payment') setStep(2)
-        const institutionId = savedRegistration?.institution_id || identity?.institution_id || ''
+        const institutionId = resolveOrganizationId(
+          institutionRows,
+          savedRegistration?.institution_id || identity?.institution_id || profile?.institution_id,
+          profile?.university || profile?.institution || profile?.institution_name,
+        )
+        const nextDepartments = institutionId ? await listDepartments(institutionId) : []
+        const departmentId = resolveOrganizationId(
+          nextDepartments,
+          savedRegistration?.department_id || identity?.department_id || profile?.department_id,
+          profile?.department || profile?.department_name,
+        )
+        if (!active) return
+        setInstitutions(institutionRows)
+        setDepartments(nextDepartments)
         setLeader({
           full_name: savedRegistration?.full_name || profile?.full_name || '',
           email: savedRegistration?.email || profile?.email || user.email || '',
           phone: savedRegistration?.phone || profile?.phone || '',
           participant_type: savedRegistration?.participant_type || 'student',
           institution_id: institutionId,
-          department_id: savedRegistration?.department_id || identity?.department_id || '',
+          department_id: departmentId,
           identity_number: savedRegistration?.identity_number || identity?.identity_number || '',
         })
-        if (institutionId) setDepartments(await listDepartments(institutionId))
         if (!institutionRows.length) setLookupError('No active universities are available for registration.')
       })
       .catch((loadError) => {

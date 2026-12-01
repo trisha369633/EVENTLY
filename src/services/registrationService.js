@@ -1,7 +1,7 @@
 import { getSupabaseClient } from '../lib/supabase.js'
 import { normalizeCompetitionMembers } from '../lib/eventUtils.js'
 import { getAdminEventsByIds } from './eventService.js'
-import { getAdminOrganizationLabels } from './profileService.js'
+import { getAdminOrganizationLabels, saveParticipantProfileIdentity } from './profileService.js'
 import { getPlatformRoles, requireSuperAdmin } from './roleService.js'
 
 const REGISTRATION_COLUMNS = [
@@ -28,6 +28,7 @@ const ADMIN_REGISTRATION_COLUMNS = [
   'event_id',
   'team_name',
   'competition_members',
+  'user_id',
   'full_name',
   'email',
   'phone',
@@ -69,11 +70,75 @@ const PARTICIPANT_REGISTRATION_COLUMNS = [
 
 const reportPageSize = 1000
 
+function firstValue(...values) {
+  return values.find((value) => value !== null && value !== undefined && String(value).trim() !== '') ?? null
+}
+
 async function getCurrentUserId() {
   const { data, error } = await getSupabaseClient().auth.getUser()
   if (error) throw error
   if (!data.user) throw new Error('Sign in to continue.')
   return data.user.id
+}
+
+async function resolveAdminRegistrationOrganizations(rows) {
+  if (!rows.length) return []
+  const client = getSupabaseClient()
+  const userIds = [...new Set(rows.map((row) => row.user_id).filter(Boolean))]
+  const fallbackRows = []
+  for (let offset = 0; offset < userIds.length; offset += 500) {
+    const { data, error } = await client.rpc(
+      'admin_get_registration_organization_fallbacks',
+      { p_user_ids: userIds.slice(offset, offset + 500) },
+    )
+    if (error) throw error
+    fallbackRows.push(...(data || []))
+  }
+  const fallbackByUser = new Map(fallbackRows.map((fallback) => [String(fallback.user_id), fallback]))
+  const institutionIds = rows.flatMap((row) => {
+    const fallback = fallbackByUser.get(String(row.user_id))
+    return [row.institution_id, fallback?.institution_id].filter(Boolean)
+  })
+  const departmentIds = rows.flatMap((row) => {
+    const fallback = fallbackByUser.get(String(row.user_id))
+    return [row.department_id, fallback?.department_id].filter(Boolean)
+  })
+  const labels = await getAdminOrganizationLabels(institutionIds, departmentIds)
+
+  return rows.map((row) => {
+    const fallback = fallbackByUser.get(String(row.user_id)) || {}
+    const institutionId = firstValue(row.institution_id, fallback.institution_id)
+    const departmentId = firstValue(row.department_id, fallback.department_id)
+    const institutionName = firstValue(
+      labels.institutions.get(String(institutionId)),
+      row.university,
+      row.institution,
+      fallback.institution_name,
+    )
+    const departmentName = firstValue(
+      labels.departments.get(String(departmentId)),
+      row.department,
+      fallback.department_name,
+    )
+    return {
+      ...row,
+      institution_id: institutionId || (institutionName ? `name:${String(institutionName).toLowerCase()}` : null),
+      department_id: departmentId || (departmentName ? `name:${String(departmentName).toLowerCase()}` : null),
+      institution_name: institutionName || '—',
+      department_name: departmentName || '—',
+    }
+  })
+}
+
+async function saveRegistrationProfile(registrationData) {
+  await saveParticipantProfileIdentity({
+    full_name: String(registrationData.full_name || ''),
+    phone: String(registrationData.phone || ''),
+    identity_type: registrationData.participant_type || null,
+    institution_id: registrationData.institution_id || null,
+    department_id: registrationData.department_id || null,
+    identity_number: String(registrationData.identity_number || ''),
+  })
 }
 
 export async function registerForEvent(registrationData) {
@@ -85,6 +150,7 @@ export async function registerForEvent(registrationData) {
     && (!Number.isFinite(Number(registrationData.fee_amount)) || Number(registrationData.fee_amount) < 0)) {
     throw new Error('The competition fee could not be calculated.')
   }
+  await saveRegistrationProfile(registrationData)
   const competitionMembers = normalizeCompetitionMembers(registrationData.competition_members)
   const guests = registrationData.competition
     ? competitionMembers.map((member) => ({
@@ -166,6 +232,7 @@ export async function updateMyCompetitionRegistration(registrationData) {
     throw new Error('Competition details can no longer be edited after payment proof is submitted.')
   }
 
+  await saveRegistrationProfile(registrationData)
   const { data, error } = await client
     .from('event_registrations')
     .update({
@@ -201,6 +268,7 @@ export async function updateMyCompetitionRegistration(registrationData) {
 
 export async function completeEventRegistration(registrationData) {
   const userId = await getCurrentUserId()
+  await saveRegistrationProfile(registrationData)
   const file = registrationData.file
   if (!globalThis.crypto?.randomUUID) {
     throw new Error('Secure file naming is unavailable in this browser. Update your browser and try again.')
@@ -404,20 +472,15 @@ export async function getAdminRegistrations({
   const { data, error, count } = await query
   if (error) throw error
   const rows = data || []
-  const [events, labels] = await Promise.all([
+  const [events, resolvedRows] = await Promise.all([
     getAdminEventsByIds(rows.map((row) => row.event_id)),
-    getAdminOrganizationLabels(
-      rows.map((row) => row.institution_id),
-      rows.map((row) => row.department_id),
-    ),
+    resolveAdminRegistrationOrganizations(rows),
   ])
   const eventById = new Map(events.map((event) => [String(event.id), event]))
   return {
-    registrations: rows.map((row) => ({
+    registrations: resolvedRows.map((row) => ({
       ...row,
       event: eventById.get(String(row.event_id)) || null,
-      institution_name: labels.institutions.get(String(row.institution_id)) || '—',
-      department_name: labels.departments.get(String(row.department_id)) || '—',
     })),
     count: count || 0,
   }
@@ -439,8 +502,6 @@ export async function getAdminReportRegistrations(filters = {}, { includePartici
 
     if (filters.eventId) query = query.eq('event_id', filters.eventId)
     if (filters.registrationIds?.length) query = query.in('id', filters.registrationIds)
-    if (filters.institutionId) query = query.eq('institution_id', filters.institutionId)
-    if (filters.departmentId) query = query.eq('department_id', filters.departmentId)
     if (filters.participantType) query = query.eq('participant_type', filters.participantType)
     if (filters.status) query = query.eq('registration_status', filters.status)
     if (filters.userId) query = query.eq('user_id', filters.userId)
@@ -468,20 +529,18 @@ export async function getAdminReportRegistrations(filters = {}, { includePartici
   }
 
   if (!rows.length) return []
-  const [events, labels] = await Promise.all([
+  const [events, resolvedRows] = await Promise.all([
     getAdminEventsByIds(rows.map((row) => row.event_id)),
-    getAdminOrganizationLabels(
-      rows.map((row) => row.institution_id),
-      rows.map((row) => row.department_id),
-    ),
+    resolveAdminRegistrationOrganizations(rows),
   ])
   const eventById = new Map(events.map((event) => [String(event.id), event]))
-  return rows.map((row) => ({
-    ...row,
-    event: eventById.get(String(row.event_id)) || null,
-    institution_name: labels.institutions.get(String(row.institution_id)) || '—',
-    department_name: labels.departments.get(String(row.department_id)) || '—',
-  }))
+  return resolvedRows
+    .map((row) => ({
+      ...row,
+      event: eventById.get(String(row.event_id)) || null,
+    }))
+    .filter((row) => !filters.institutionId || String(row.institution_id) === String(filters.institutionId))
+    .filter((row) => !filters.departmentId || String(row.department_id) === String(filters.departmentId))
 }
 
 export async function getRecentAdminRegistrations(limit = 5) {

@@ -181,7 +181,9 @@ The function performs a small per-isolate attempt limit and returns generic cred
 
 ## Database assumptions
 
-The frontend reads the existing `profiles`, `user_roles`, `user_identities`, `institutions`, and `departments` tables. Registration relies on the existing database trigger for profile and participant-role creation; it does not write roles or profiles. Identity inserts are restricted to the signed-in user and remain unverified. Database RLS remains authoritative for all access.
+The frontend reads the existing `profiles`, `user_roles`, `user_identities`, `institutions`, and `departments` tables. Registration relies on the existing database trigger for profile and participant-role creation. When an authenticated participant submits event or competition registration details, the frontend also calls the existing `upsert_my_participant_profile_identity` RPC to keep their profile identity details current; it never writes platform roles directly. Identity inserts remain restricted to the signed-in user and unverified. Database RLS remains authoritative for all access.
+
+The source repository does not include the base schema migration. The additive `supabase/manual/phase17_registration_organization_backfill.sql` migration adds the Super Admin-only `admin_get_registration_organization_fallbacks` RPC and backfills missing registration and participant identity organization IDs where the existing profile, registration, and lookup data can be matched. Optional text columns are handled only when present. Apply and verify this migration manually as a database owner before using the Participant Search and All Registrations profile fallbacks.
 
 ID login will continue to reject new identities until an authorized process verifies them (`is_verified = true`); this phase does not include an identity-verification dashboard.
 # EVENTLY
