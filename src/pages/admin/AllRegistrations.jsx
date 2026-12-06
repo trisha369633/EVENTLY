@@ -1,10 +1,56 @@
 import { useEffect, useState } from 'react'
+import ReportExportButtons from '../../components/admin/ReportExportButtons.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { formatEventDateTime, formatFee, getCustomFieldAnswerEntries } from '../../lib/eventUtils.js'
 import { getAdminEvents } from '../../services/eventService.js'
-import { getAdminRegistrations } from '../../services/registrationService.js'
+import { getAdminRegistrations, getAllAdminRegistrations } from '../../services/registrationService.js'
 
 const pageSize = 20
+
+const exportColumns = [
+  { key: 'id', label: 'Registration ID' },
+  { key: 'participant', label: 'Participant' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'participantType', label: 'Participant type' },
+  { key: 'identityNumber', label: 'Identity number' },
+  { key: 'institution', label: 'Institution' },
+  { key: 'department', label: 'Department' },
+  { key: 'teamName', label: 'Team name' },
+  { key: 'teamMembers', label: 'Team members' },
+  { key: 'event', label: 'Event' },
+  { key: 'additionalAnswers', label: 'Additional answers' },
+  { key: 'registeredAt', label: 'Registration date' },
+  { key: 'fee', label: 'Fee snapshot' },
+  { key: 'status', label: 'Registration status' },
+]
+
+function registrationExportRow(registration) {
+  const answers = getCustomFieldAnswerEntries(registration.event?.custom_form_fields, registration.form_answers)
+  const members = Array.isArray(registration.competition_members) ? registration.competition_members : []
+  return {
+    id: registration.id,
+    participant: registration.full_name,
+    email: registration.email,
+    phone: registration.phone,
+    participantType: registration.participant_type,
+    identityNumber: registration.identity_number,
+    institution: registration.institution_name,
+    department: registration.department_name,
+    teamName: registration.team_name,
+    teamMembers: members.map((member) => [
+      member.full_name,
+      member.student_id && `ID: ${member.student_id}`,
+      member.email,
+      member.phone,
+    ].filter(Boolean).join(' · ')).join(' | '),
+    event: registration.event?.title || 'Event unavailable',
+    additionalAnswers: answers.map((answer) => `${answer.label}: ${answer.answer}`).join(' | '),
+    registeredAt: formatEventDateTime(registration.registered_at),
+    fee: formatFee(registration.fee_amount),
+    status: registration.registration_status,
+  }
+}
 
 function AllRegistrations() {
   const [events, setEvents] = useState([])
@@ -50,6 +96,15 @@ function AllRegistrations() {
     setter(value)
     setPage(0)
   }
+  const loadExportRows = async () => {
+    const allRegistrations = await getAllAdminRegistrations({
+      search,
+      eventId,
+      participantType,
+      status,
+    })
+    return allRegistrations.map(registrationExportRow)
+  }
   const pageCount = Math.ceil(result.count / pageSize)
   const registrations = loading ? [] : result.registrations
 
@@ -57,6 +112,13 @@ function AllRegistrations() {
     <section className="admin-page">
       <div className="admin-page-heading">
         <div><span className="eyebrow">PARTICIPANT RECORDS</span><h1>All registrations</h1><p>Search authorized registration records across events.</p></div>
+        <ReportExportButtons
+          rows={registrations.map(registrationExportRow)}
+          loadRows={loadExportRows}
+          columns={exportColumns}
+          fileName="evently-all-registrations"
+          disabled={loading || Boolean(result.error) || result.count === 0}
+        />
       </div>
       {eventsError && <p className="inline-notice" role="alert">{eventsError}</p>}
       <div className="admin-registration-filters">

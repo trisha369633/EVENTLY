@@ -80,6 +80,7 @@ function PaymentReports() {
   }
   const exportRows = useMemo(() => result.payments.map((payment) => ({
     transactionId: payment.transaction_id,
+    method: payment.payment_method,
     event: payment.registration?.event?.title || 'Event unavailable',
     participant: payment.registration?.full_name || 'Participant unavailable',
     email: payment.registration?.email || '—',
@@ -94,6 +95,7 @@ function PaymentReports() {
   })), [result.payments])
   const exportColumns = [
     { key: 'transactionId', label: 'Transaction ID' },
+    { key: 'method', label: 'Payment method' },
     { key: 'event', label: 'Event' },
     { key: 'participant', label: 'Participant' },
     { key: 'email', label: 'Email' },
@@ -110,6 +112,7 @@ function PaymentReports() {
     const payments = await getAllAdminPaymentReportRows({ ...queryFilters, dateField: 'submitted_at' })
     return payments.map((payment) => ({
       transactionId: payment.transaction_id,
+      method: payment.payment_method,
       event: payment.registration?.event?.title || 'Event unavailable',
       participant: payment.registration?.full_name || 'Participant unavailable',
       email: payment.registration?.email || '—',

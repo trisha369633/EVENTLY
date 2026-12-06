@@ -2099,15 +2099,12 @@
   letter-spacing: 0.08em;
 }
 
-.boarding-pass-mark {
-  display: grid;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 80%);
-  border-radius: 7px;
-  font-size: 15px;
-  font-weight: 800;
+.boarding-pass-brand img {
+  width: 56px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+  object-fit: cover;
 }
 
 .boarding-pass-badge {
@@ -3901,9 +3898,8 @@
   font-size: 15px;
 }
 
-.brand-mark {
-  width: 25px;
-  height: 25px;
+.brand-logo {
+  width: 38px;
 }
 
 .primary-nav {

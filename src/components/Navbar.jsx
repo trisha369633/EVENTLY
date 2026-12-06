@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import eventlyLogo from '../assets/evently-logo.png'
 import Icon from './Icon.jsx'
 import ChangePasswordDialog from './ChangePasswordDialog.jsx'
 import { useAuth } from '../context/useAuth.js'
@@ -7,13 +8,7 @@ import { navigate } from '../lib/navigation.js'
 function Brand({ inverse = false }) {
   return (
     <a className={`brand${inverse ? ' brand-inverse' : ''}`} href="/" aria-label="Evently home">
-      <span className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 28" fill="none">
-          <rect x="3.5" y="5.5" width="21" height="19" rx="4" stroke="currentColor" strokeWidth="2" />
-          <path d="M9 3.5v4M19 3.5v4M4 11h20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <path d="m10 17 2.5 2.5L18.5 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <img className="brand-logo" src={eventlyLogo} alt="" />
       <span>EVENTLY</span>
     </a>
   )
@@ -24,6 +19,7 @@ function Navbar() {
   const [logoutConfirm, setLogoutConfirm] = useState(false)
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [installPrompt, setInstallPrompt] = useState(null)
   const { user, roles, signOut } = useAuth()
   const canAccessParticipantWorkspace = roles.includes('participant')
   const canAccessVolunteerWorkspace = roles.includes('volunteer')
@@ -40,6 +36,32 @@ function Navbar() {
       : '/dashboard'
   const closeMenu = () => setMenuOpen(false)
 
+  useEffect(() => {
+    const handleInstallPrompt = (event) => {
+      event.preventDefault()
+      setInstallPrompt(event)
+    }
+    const handleAppInstalled = () => setInstallPrompt(null)
+    window.addEventListener('beforeinstallprompt', handleInstallPrompt)
+    window.addEventListener('appinstalled', handleAppInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleInstallPrompt)
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [])
+
+  const handleInstall = async () => {
+    if (!installPrompt) return
+    try {
+      await installPrompt.prompt()
+      await installPrompt.userChoice
+    } catch (error) {
+      console.warn('Evently installation prompt could not be opened.', error)
+    } finally {
+      setInstallPrompt(null)
+    }
+  }
+
   const handleSignOut = async () => {
     setActionError('')
     try {
@@ -54,6 +76,7 @@ function Navbar() {
 
   const accountActions = user ? (
     <>
+      {installPrompt && <button className="nav-text-action" type="button" onClick={() => void handleInstall()}>Install App</button>}
       {canAccessParticipantWorkspace
         ? <>
           {showVolunteerWorkspace && <a className="nav-text-action" href="/volunteer" onClick={closeMenu}>Volunteer Workspace</a>}
@@ -72,6 +95,7 @@ function Navbar() {
     </>
   ) : (
     <>
+      {installPrompt && <button className="nav-text-action" type="button" onClick={() => void handleInstall()}>Install App</button>}
       <a className="nav-text-action" href="/login" onClick={closeMenu}>Login</a>
       <a className="nav-text-action" href="/register" onClick={closeMenu}>Get Started</a>
     </>

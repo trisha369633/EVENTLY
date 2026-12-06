@@ -134,8 +134,9 @@ function RevenueReports() {
     }))
   }, [approvedPayments])
 
-  const exportRows = [
+  const paymentExportRows = [
     ...approvedPayments.map((payment) => ({
+      reportSection: 'Payment record',
       event: payment.registration?.event?.title || 'Event unavailable',
       participant: payment.registration?.full_name || 'Participant unavailable',
       type: payment.registration?.participant_type || '—',
@@ -144,8 +145,10 @@ function RevenueReports() {
       amount: formatReportCurrency(payment.payment_amount),
       collectedRevenue: formatReportCurrency(payment.payment_amount),
       date: formatReportDate(payment.reviewed_at, { dateStyle: 'medium', timeStyle: 'short' }),
+      recordCount: 1,
     })),
     ...pendingPayments.map((payment) => ({
+      reportSection: 'Payment record',
       event: payment.registration?.event?.title || 'Event unavailable',
       participant: payment.registration?.full_name || 'Participant unavailable',
       type: payment.registration?.participant_type || '—',
@@ -154,8 +157,10 @@ function RevenueReports() {
       amount: formatReportCurrency(payment.payment_amount),
       collectedRevenue: formatReportCurrency(0),
       date: formatReportDate(payment.submitted_at, { dateStyle: 'medium', timeStyle: 'short' }),
+      recordCount: 1,
     })),
     ...rejectedPayments.map((payment) => ({
+      reportSection: 'Payment record',
       event: payment.registration?.event?.title || 'Event unavailable',
       participant: payment.registration?.full_name || 'Participant unavailable',
       type: payment.registration?.participant_type || '—',
@@ -164,9 +169,54 @@ function RevenueReports() {
       amount: formatReportCurrency(payment.payment_amount),
       collectedRevenue: formatReportCurrency(0),
       date: formatReportDate(payment.submitted_at, { dateStyle: 'medium', timeStyle: 'short' }),
+      recordCount: 1,
     })),
   ]
+  const statusTotals = [
+    { status: 'approved', amount: totalRevenue, count: approvedPayments.length },
+    { status: 'pending', amount: pendingAmount, count: pendingPayments.length },
+    { status: 'rejected', amount: rejectedAmount, count: rejectedPayments.length },
+  ].map(({ status, amount, count }) => ({
+    reportSection: 'Status total',
+    status,
+    amount: formatReportCurrency(amount),
+    collectedRevenue: status === 'approved' ? formatReportCurrency(amount) : formatReportCurrency(0),
+    recordCount: count,
+  }))
+  const breakdownRows = [
+    ...eventRevenue.map((item) => ({
+      reportSection: 'Event-wise approved revenue',
+      event: item.label,
+      amount: formatReportCurrency(item.value),
+      collectedRevenue: formatReportCurrency(item.value),
+      recordCount: approvedPayments.filter((payment) => (
+        String(payment.registration?.event?.id || payment.registration?.event_id || 'unknown') === item.key
+      )).length,
+    })),
+    ...typeRevenue.map((item) => ({
+      reportSection: 'Participant-type approved revenue',
+      type: item.label,
+      amount: formatReportCurrency(item.value),
+      collectedRevenue: formatReportCurrency(item.value),
+      recordCount: approvedPayments.filter((payment) => (
+        (payment.registration?.participant_type || 'unknown') === item.key
+      )).length,
+    })),
+    ...monthlyRevenue.map((item) => ({
+      reportSection: 'Monthly approved revenue',
+      date: item.label,
+      amount: formatReportCurrency(item.value),
+      collectedRevenue: formatReportCurrency(item.value),
+      recordCount: approvedPayments.filter((payment) => {
+        const date = new Date(payment.reviewed_at)
+        return !Number.isNaN(date.getTime())
+          && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` === item.key
+      }).length,
+    })),
+  ]
+  const exportRows = [...statusTotals, ...breakdownRows, ...paymentExportRows]
   const exportColumns = [
+    { key: 'reportSection', label: 'Report section' },
     { key: 'event', label: 'Event' },
     { key: 'participant', label: 'Participant' },
     { key: 'type', label: 'Participant type' },
@@ -175,13 +225,14 @@ function RevenueReports() {
     { key: 'amount', label: 'Submission amount' },
     { key: 'collectedRevenue', label: 'Collected revenue' },
     { key: 'date', label: 'Approved/submitted date' },
+    { key: 'recordCount', label: 'Payment records' },
   ]
 
   return (
     <section className="admin-page report-page">
       <header className="admin-page-heading">
         <div><span className="eyebrow">REVENUE REPORTS</span><h1>Revenue overview</h1><p>Collected revenue is based only on approved Phase 4 payment records.</p></div>
-        <ReportExportButtons rows={exportRows} columns={exportColumns} fileName="evently-revenue-report" disabled={loading || Boolean(bounds.error) || Boolean(error) || !exportRows.length} />
+        <ReportExportButtons rows={exportRows} columns={exportColumns} fileName="evently-revenue-report" disabled={loading || Boolean(bounds.error) || Boolean(error) || !paymentExportRows.length} />
       </header>
       <div className="report-toolbar">
         <ReportDateFilter value={dateFilter} onChange={setDateFilter} />
@@ -206,12 +257,12 @@ function RevenueReports() {
           </div>
           <section className="report-panel">
             <div className="report-panel-heading"><h2>Revenue reconciliation</h2><p>Each row is one payment record. Only approved rows contribute to collected revenue.</p></div>
-            {!exportRows.length ? <p className="report-empty-inline">No payment records match this range.</p> : (
+            {!paymentExportRows.length ? <p className="report-empty-inline">No payment records match this range.</p> : (
               <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Event / participant</th><th>Type</th><th>Transaction</th><th>Status</th><th>Amount</th><th>Collected revenue</th><th>Date</th></tr></thead><tbody>
-                {exportRows.slice(0, 100).map((row, index) => <tr key={`${row.transaction}-${index}`}><td><strong>{row.event}</strong><small>{row.participant}</small></td><td className="capitalize">{row.type}</td><td>{row.transaction}</td><td className="capitalize">{row.status}</td><td>{row.amount}</td><td>{row.collectedRevenue}</td><td>{row.date}</td></tr>)}
+                {paymentExportRows.slice(0, 100).map((row, index) => <tr key={`${row.transaction}-${index}`}><td><strong>{row.event}</strong><small>{row.participant}</small></td><td className="capitalize">{row.type}</td><td>{row.transaction}</td><td className="capitalize">{row.status}</td><td>{row.amount}</td><td>{row.collectedRevenue}</td><td>{row.date}</td></tr>)}
               </tbody></table></div>
             )}
-            {exportRows.length > 100 && <p className="report-date-note">Showing the first 100 rows; Excel and CSV include all matching unique records.</p>}
+            {paymentExportRows.length > 100 && <p className="report-date-note">Showing the first 100 rows; Excel and CSV include all matching unique records.</p>}
           </section>
         </>
       )}

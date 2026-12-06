@@ -455,6 +455,7 @@ export async function getAdminRegistrations({
     .from('event_registrations')
     .select(ADMIN_REGISTRATION_COLUMNS, { count: 'exact' })
     .order('registered_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(page * pageSize, page * pageSize + pageSize - 1)
 
   if (eventId) query = query.eq('event_id', eventId)
@@ -486,6 +487,23 @@ export async function getAdminRegistrations({
     })),
     count: count || 0,
   }
+}
+
+export async function getAllAdminRegistrations(filters = {}, pageSize = 500) {
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
+    throw new Error('Registration export page size must be a positive integer.')
+  }
+  const registrations = []
+  let page = 0
+  let count = Infinity
+  while (registrations.length < count) {
+    const result = await getAdminRegistrations({ ...filters, page, pageSize })
+    registrations.push(...result.registrations)
+    count = result.count
+    if (result.registrations.length < pageSize) break
+    page += 1
+  }
+  return registrations
 }
 
 export async function getAdminReportRegistrations(filters = {}, { includeParticipantData = false } = {}) {

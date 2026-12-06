@@ -1,3 +1,5 @@
+import eventlyLogo from '../assets/evently-logo.png'
+
 function displayDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -9,6 +11,24 @@ function ticketStatus(ticket) {
   if (ticket.ticket_status === 'checked_in') return 'CHECKED IN'
   if (ticket.ticket_status === 'revoked') return 'REVOKED'
   return 'VALID FOR ENTRY'
+}
+
+async function loadLogoDataUrl() {
+  const response = await fetch(eventlyLogo)
+  if (!response.ok) throw new Error('The Evently ticket logo could not be loaded.')
+  const blob = await response.blob()
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('The Evently ticket logo could not be prepared for the ticket.'))
+        return
+      }
+      resolve(reader.result)
+    }
+    reader.onerror = () => reject(reader.error || new Error('The Evently ticket logo could not be read.'))
+    reader.readAsDataURL(blob)
+  })
 }
 
 export async function createTicketQrDataUrl(token, darkColor = '#133a27') {
@@ -29,15 +49,15 @@ export async function downloadTicketPdf(ticket) {
     throw new Error('An eligible ticket QR code is not available.')
   }
 
-  const [{ jsPDF }, qrCode] = await Promise.all([
+  const [{ jsPDF }, qrCode, logoDataUrl] = await Promise.all([
     import('jspdf'),
     createTicketQrDataUrl(ticket.ticket_token, ticket.attendee_type === 'guest' ? '#162e52' : '#133a27'),
+    loadLogoDataUrl(),
   ])
 
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [220, 140] })
   const width = 220
   const height = 140
-  const orange = [242, 140, 40]
   const accent = ticket.attendee_type === 'guest' ? [22, 46, 82] : [19, 58, 39]
   const qrTint = ticket.attendee_type === 'guest' ? [237, 241, 248] : [237, 244, 239]
   const ink = [30, 45, 37]
@@ -75,16 +95,11 @@ export async function downloadTicketPdf(ticket) {
   pdf.roundedRect(12, 12, 196, 23, 4, 4, 'F')
   pdf.rect(12, 29, 196, 6, 'F')
 
-  pdf.setDrawColor(255, 255, 255)
-  pdf.setLineWidth(0.8)
-  pdf.roundedRect(18, 17, 12, 12, 2, 2, 'S')
-  pdf.setDrawColor(...orange)
-  pdf.line(21, 17, 21, 14)
-  pdf.line(27, 17, 27, 14)
+  pdf.addImage(logoDataUrl, 'PNG', 18, 13, 33, 20)
   pdf.setTextColor(255, 255, 255)
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(15)
-  pdf.text('EVENTLY', 35, 25)
+  pdf.text('EVENTLY', 55, 25)
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(8)
   pdf.text(ticket.attendee_type === 'guest' ? 'GUEST PASS' : 'PARTICIPANT PASS', 197, 24, { align: 'right' })

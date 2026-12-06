@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import eventlyLogo from '../../assets/evently-logo.png'
 import fallbackImage from '../../assets/hero.png'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { formatEventDate, formatEventDateTime, formatFee } from '../../lib/eventUtils.js'
@@ -167,7 +168,7 @@ function TicketQrDisplay({ ticket, eventTitle, attendeeType, eventDetails, parti
       {visible && (
         <article className={`boarding-pass ${isGuest ? 'boarding-pass--guest' : 'boarding-pass--participant'}`} aria-live="polite">
           <header className="boarding-pass-header">
-            <div className="boarding-pass-brand"><span className="boarding-pass-mark">E</span><strong>EVENTLY</strong></div>
+            <div className="boarding-pass-brand"><img src={eventlyLogo} alt="" /><strong>EVENTLY</strong></div>
             <span className="boarding-pass-badge">{isGuest ? 'GUEST PASS' : 'PARTICIPANT PASS'}</span>
           </header>
           <div className="boarding-pass-layout">

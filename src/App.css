@@ -116,14 +116,11 @@
   text-decoration: none;
 }
 
-.brand-mark {
-  width: 29px;
-  height: 29px;
-}
-
-.brand-mark svg {
-  width: 100%;
-  height: 100%;
+.brand-logo {
+  width: 43px;
+  height: auto;
+  flex: 0 0 auto;
+  border-radius: 3px;
 }
 
 .brand-inverse {
@@ -2713,9 +2710,8 @@
     font-size: 15px;
   }
 
-  .auth-brand-content .brand-mark {
-    width: 25px;
-    height: 25px;
+  .auth-brand-content .brand-logo {
+    width: 43px;
   }
 
   .auth-brand-copy {
