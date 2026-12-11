@@ -33,6 +33,11 @@ function PaymentPage({ registrationId }) {
           setError('This registration could not be found for your account.')
           return
         }
+        if (typeof result !== 'object' || Array.isArray(result)
+          || !result.registration_id || !result.event_id) {
+          setError('Payment details are incomplete for this registration. Open My registrations or contact the event organizer.')
+          return
+        }
         const eventDetails = await getPublishedEventPaymentDetails(result.event_id)
         if (!active) return
         const paymentContext = {
@@ -85,6 +90,10 @@ function PaymentPage({ registrationId }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (!user?.id || !context?.registration_id) {
+      setSubmitError('Your registration could not be verified. Reload the page or open My registrations.')
+      return
+    }
     const form = event.currentTarget
     const formData = new FormData(form)
     const file = formData.get('screenshot')
@@ -137,9 +146,14 @@ function PaymentPage({ registrationId }) {
     return <section className="container payment-page"><div className="form-feedback" role="alert">{error || 'Payment details are unavailable.'}</div><a className="button button-outline" href="/dashboard/my-events">My registrations</a></section>
   }
 
-  const isFree = Number(context.fee_amount) <= 0
+  const feeAmount = context.fee_amount === null || context.fee_amount === undefined || context.fee_amount === ''
+    ? Number.NaN
+    : Number(context.fee_amount)
+  const feeUnavailable = !Number.isFinite(feeAmount)
+  const isFree = !feeUnavailable && feeAmount <= 0
   const eventUnavailable = ['cancelled', 'completed'].includes(context.event_status)
-  const canSubmit = !isFree && context.registration_status === 'registered'
+  const canSubmit = !feeUnavailable && !isFree && context.registration_id
+    && context.registration_status === 'registered'
     && !eventUnavailable
     && !['pending', 'approved'].includes(context.payment_status)
   const isCompetition = context.listing_type === 'competition'
@@ -177,6 +191,7 @@ function PaymentPage({ registrationId }) {
           </section>}
 
           {isFree && <div className="inline-notice" role="status">This is a free event. No payment submission is required.</div>}
+          {feeUnavailable && <div className="form-feedback" role="alert">The registration fee is unavailable, so payment cannot be submitted. Contact the event organizer.</div>}
           {context.registration_status !== 'registered' && !isFree && <div className="inline-notice" role="status">This registration is not active, so payment submission is unavailable.</div>}
           {eventUnavailable && !isFree && <div className="inline-notice" role="status">This event is {context.event_status}. Payment submissions are unavailable.</div>}
           {context.payment_status === 'pending' && (

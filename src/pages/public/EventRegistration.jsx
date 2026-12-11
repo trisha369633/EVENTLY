@@ -10,6 +10,7 @@ import {
   getRegistrationAvailability,
   normalizeCustomFieldAnswers,
   normalizeCustomFields,
+  normalizePaymentAccounts,
 } from '../../lib/eventUtils.js'
 import { navigate } from '../../lib/navigation.js'
 import {
@@ -269,15 +270,27 @@ function EventRegistration({ slug }) {
     const key = `evently-registration-draft:${user.id}:${event.id}`
     try {
       const saved = JSON.parse(sessionStorage.getItem(key) || 'null')
-      if (saved) {
-        const savedValues = { ...saved.values }
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        const savedValues = saved.values && typeof saved.values === 'object' && !Array.isArray(saved.values)
+          ? { ...saved.values }
+          : {}
         if (event.alumni_allowed === false && savedValues.participant_type === 'alumni') {
           savedValues.participant_type = ''
         }
         setValues((current) => ({ ...current, ...savedValues }))
-        setAnswers(saved.answers || {})
+        setAnswers(saved.answers && typeof saved.answers === 'object' && !Array.isArray(saved.answers)
+          ? saved.answers
+          : {})
         setBringingGuests(Boolean(saved.bringingGuests))
-        setGuests(saved.guests || [])
+        setGuests(Array.isArray(saved.guests)
+          ? saved.guests
+            .filter((guest) => guest && typeof guest === 'object' && !Array.isArray(guest))
+            .map((guest) => ({
+              full_name: String(guest.full_name ?? ''),
+              relationship: String(guest.relationship ?? ''),
+              child_age_category: String(guest.child_age_category ?? ''),
+            }))
+          : [])
       }
     } catch {
       sessionStorage.removeItem(key)
@@ -465,9 +478,20 @@ function EventRegistration({ slug }) {
           isFree: false,
         })
       }
+      if (!result || typeof result !== 'object') {
+        throw new Error('The database did not return the completed registration details.')
+      }
       if (Number(result.registration_fee_amount) > 0 || Number(result.fee_amount) > 0) {
+        const completedRegistrationId = result.registration_id || result.id
+        if (!Number.isSafeInteger(Number(completedRegistrationId)) || Number(completedRegistrationId) <= 0) {
+          throw new Error('Registration was completed, but its payment page could not be identified. Open My registrations to continue.')
+        }
         sessionStorage.removeItem(`evently-registration-draft:${user.id}:${event.id}`)
-        navigate(`/payments/${result.registration_id || result.id}`, { replace: true })
+        try {
+          navigate(`/payments/${completedRegistrationId}`, { replace: true })
+        } catch {
+          setError('Registration was completed, but the payment page could not be opened. Open My registrations to continue.')
+        }
         return
       }
       sessionStorage.removeItem(`evently-registration-draft:${user.id}:${event.id}`)
@@ -525,6 +549,7 @@ function EventRegistration({ slug }) {
   }
 
   const participantFee = values.participant_type ? event[`${values.participant_type}_fee`] : null
+  const paymentAccounts = normalizePaymentAccounts(event.payment_accounts)
   const selectedGuestFees = guests.map((guest) => (
     guest.relationship === 'child'
       ? getChildGuestFee(event, guest.child_age_category)
