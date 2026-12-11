@@ -3884,8 +3884,8 @@
 .nav-wrap {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(16px, 2vw, 28px);
 }
 
 .brand,
@@ -3904,16 +3904,18 @@
 
 .primary-nav {
   justify-self: center;
-  gap: clamp(20px, 3vw, 38px);
+  gap: clamp(14px, 1.8vw, 24px);
   margin: 0;
 }
 
 .primary-nav > a {
+  flex: 0 0 auto;
   color: rgba(255, 255, 255, 0.82);
   font-size: 11px;
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .primary-nav > a:hover,
@@ -3931,7 +3933,9 @@
 
 .nav-actions {
   justify-self: end;
-  gap: 18px;
+  gap: clamp(10px, 1.25vw, 16px);
+  padding-left: clamp(12px, 1.5vw, 20px);
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .nav-text-action {
@@ -4365,7 +4369,7 @@
   justify-self: start;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1060px) {
   .site-header {
     height: 56px;
   }
@@ -4398,14 +4402,14 @@
     position: absolute;
     z-index: 5;
     top: 56px;
-    right: -20px;
-    left: -20px;
+    right: 0;
+    left: 0;
     height: auto;
     display: none;
     align-items: stretch;
     gap: 0;
     margin: 0;
-    padding: 8px 20px 16px;
+    padding: 8px 16px 16px;
     border: 0;
     background: var(--green-dark);
     box-shadow: 0 14px 22px rgba(7, 27, 16, 0.2);
@@ -4431,12 +4435,14 @@
   .mobile-nav-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 22px;
-    padding-top: 8px;
+    gap: 8px 16px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
   }
 
   .mobile-nav-actions .nav-text-action {
-    min-height: 38px;
+    min-height: 40px;
+    padding-inline: 8px;
   }
 }
 
