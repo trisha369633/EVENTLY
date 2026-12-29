@@ -190,7 +190,7 @@
 .hero-section {
   position: relative;
   overflow: hidden;
-  background: var(--paper);
+  background: #fff;
 }
 
 .hero-grid {
@@ -729,7 +729,7 @@
 }
 
 .journey-section {
-  background: var(--soft-green);
+  background: #fff;
 }
 
 .journey-section .section-heading {
@@ -946,7 +946,7 @@
 .events-page {
   min-height: 70vh;
   padding-bottom: 84px;
-  background: var(--paper);
+  background: #fff;
 }
 
 .events-intro {

@@ -6,6 +6,7 @@ import AdminLayout from './layouts/AdminLayout.jsx'
 import VolunteerLayout from './layouts/VolunteerLayout.jsx'
 import './App.css'
 import './phase3.css'
+import './evently-redesign.css'
 
 const Home = lazy(() => import('./pages/public/Home.jsx'))
 const Events = lazy(() => import('./pages/public/Events.jsx'))
@@ -160,6 +161,8 @@ function App() {
     page = <ProtectedRoute roles={['participant']}><UserDashboard /></ProtectedRoute>
   } else if (path === '/dashboard/my-events') {
     page = <ProtectedRoute roles={['participant']}><MyEvents /></ProtectedRoute>
+  } else if (path === '/my-evently') {
+    page = <UserDashboard />
   } else if (path === '/volunteer') {
     page = (
       <ProtectedRoute roles={['volunteer']}>

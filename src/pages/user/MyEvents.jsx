@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import eventlyLogo from '../../assets/evently-logo.png'
 import fallbackImage from '../../assets/hero.png'
+import Icon from '../../components/Icon.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { formatEventDate, formatEventDateTime, formatFee } from '../../lib/eventUtils.js'
 import { getPublishedEvents } from '../../services/eventService.js'
@@ -9,6 +9,8 @@ import { getMyPaymentSubmissions } from '../../services/paymentService.js'
 import { getEventTicketPassMeta, getMyAttendeeTickets, getMyEventTickets } from '../../services/ticketService.js'
 import { createTicketQrDataUrl, downloadTicketPdf } from '../../services/ticketPdfService.js'
 import { getMyEventDistributionBenefits } from '../../services/distributionService.js'
+
+const eventlyLogo = '/evently-logo.png'
 
 function ticketIssuer(ticket, passMeta, metadataLoaded) {
   const joinedIssuer = ticket.issuer
@@ -240,6 +242,10 @@ function MyEvents({ compact = false }) {
   const [benefitsByEvent, setBenefitsByEvent] = useState({})
   const [attendeeTicketsByRegistration, setAttendeeTicketsByRegistration] = useState({})
   const [selectedRegistrationId, setSelectedRegistrationId] = useState('')
+  const [registrationSearch, setRegistrationSearch] = useState('')
+  const [registrationPeriod, setRegistrationPeriod] = useState('all')
+  const [registrationStatus, setRegistrationStatus] = useState('')
+  const [registrationFilterOpen, setRegistrationFilterOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -363,8 +369,14 @@ function MyEvents({ compact = false }) {
   const [now] = useState(() => Date.now())
   const metrics = useMemo(() => {
     const active = registrations.filter((item) => item.registration_status === 'registered')
+    const confirmed = active.filter((item) => (
+      Number(item.fee_amount) <= 0
+      || paymentByRegistration[String(item.id)]?.payment_status === 'approved'
+    ))
     return {
       total: active.length,
+      confirmed: confirmed.length,
+      pending: active.length - confirmed.length,
       upcoming: active.filter((item) => {
         const event = eventsByRegistration[String(item.id)]
         return event?.event_start && Date.parse(event.event_start) > now
@@ -375,8 +387,20 @@ function MyEvents({ compact = false }) {
       }).length,
       cancelled: registrations.filter((item) => item.registration_status === 'cancelled').length,
     }
-  }, [registrations, eventsByRegistration, now])
-  const visibleRegistrations = compact ? registrations.slice(0, 3) : registrations
+  }, [registrations, eventsByRegistration, paymentByRegistration, now])
+  const matchingRegistrations = registrations.filter((registration) => {
+    const event = eventsByRegistration[String(registration.id)]
+    const query = registrationSearch.trim().toLowerCase()
+    const startsAt = Date.parse(event?.event_start)
+    const isUpcoming = Number.isFinite(startsAt) && startsAt > now
+    const isConfirmed = Number(registration.fee_amount) <= 0
+      || paymentByRegistration[String(registration.id)]?.payment_status === 'approved'
+    const isActive = registration.registration_status === 'registered'
+    return (!query || `${event?.title || ''} ${event?.institution_name || ''}`.toLowerCase().includes(query))
+      && (registrationPeriod === 'all' || (registrationPeriod === 'upcoming' ? isUpcoming : Number.isFinite(startsAt) && !isUpcoming))
+      && (!registrationStatus || (registrationStatus === 'confirmed' ? isActive && isConfirmed : isActive && !isConfirmed))
+  })
+  const visibleRegistrations = compact ? matchingRegistrations.slice(0, 3) : matchingRegistrations
   const downloadTicket = async (ticket) => {
     setDownloadingTicketId(String(ticket.registration_id))
     setTicketDownloadError('')
@@ -391,22 +415,68 @@ function MyEvents({ compact = false }) {
 
   return (
     <section className={`container user-events-page${compact ? ' user-events-compact' : ''}`}>
-      {!compact && <div className="user-page-heading"><div><span className="eyebrow">YOUR CAMPUS LIFE</span><h1>My registrations</h1><p>Your event sign-ups and registration details in one place.</p></div><a className="button button-outline" href="/events">Explore events</a></div>}
+      {!compact && <div className="user-page-heading"><div><span className="eyebrow">YOUR CAMPUS LIFE</span><h1>Your registrations</h1><p>Your event sign-ups and registration details in one place.</p></div><a className="button button-outline" href="/events">Explore events</a></div>}
       {loading ? <div className="event-skeleton admin-list-skeleton" aria-label="Loading registrations" aria-busy="true" /> : error ? (
         <div className="empty-state" role="alert"><h2>Registrations couldn’t load</h2><p>{error}</p><button className="button button-outline" type="button" onClick={() => { setLoading(true); setError(''); setDetailsWarning(''); setRetry((value) => value + 1) }}>Try again</button></div>
       ) : (
         <>
           <div className="user-stat-grid">
-            <article><span>Total registered</span><strong>{metrics.total}</strong></article>
-            <article><span>Upcoming events</span><strong>{metrics.upcoming}</strong></article>
-            <article><span>Past events</span><strong>{metrics.past}</strong></article>
-            <article><span>Cancelled registrations</span><strong>{metrics.cancelled}</strong></article>
+            <article><span className="user-stat-icon is-registered"><Icon name="calendar" size={18} /></span><span>Registered</span><strong>{String(metrics.total).padStart(2, '0')}</strong></article>
+            <article><span className="user-stat-icon is-confirmed"><Icon name="check" size={18} /></span><span>Confirmed</span><strong>{String(metrics.confirmed).padStart(2, '0')}</strong></article>
+            <article><span className="user-stat-icon is-pending"><Icon name="clock" size={18} /></span><span>Pending</span><strong>{String(metrics.pending).padStart(2, '0')}</strong></article>
+          </div>
+          <div className="user-registrations-toolbar">
+            <h2>Your registrations</h2>
+            <div className="user-registration-controls">
+              <div className="user-registration-tabs" role="group" aria-label="Filter by event date">
+                {['all', 'upcoming', 'past'].map((period) => (
+                  <button
+                    className={registrationPeriod === period ? 'is-active' : ''}
+                    key={period}
+                    type="button"
+                    aria-pressed={registrationPeriod === period}
+                    onClick={() => setRegistrationPeriod(period)}
+                  >
+                    {period[0].toUpperCase() + period.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <label className="user-registration-search">
+                <Icon name="search" size={17} />
+                <input
+                  type="search"
+                  placeholder="Search events..."
+                  value={registrationSearch}
+                  onChange={(event) => setRegistrationSearch(event.target.value)}
+                  aria-label="Search registered events"
+                />
+              </label>
+              <button
+                className={`user-registration-filter${registrationFilterOpen ? ' is-active' : ''}`}
+                type="button"
+                aria-label="Filter registration status"
+                aria-expanded={registrationFilterOpen}
+                onClick={() => setRegistrationFilterOpen((open) => !open)}
+              >
+                <Icon name="filter" size={18} />
+              </button>
+            </div>
+            {registrationFilterOpen && (
+              <label className="user-registration-status-filter">
+                <span className="sr-only">Registration status</span>
+                <select value={registrationStatus} onChange={(event) => setRegistrationStatus(event.target.value)}>
+                  <option value="">All statuses</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="pending">Pending</option>
+                </select>
+              </label>
+            )}
           </div>
           {detailsWarning && <p className="inline-notice" role="status">{detailsWarning}</p>}
           {paymentWarning && <p className="inline-notice" role="status">{paymentWarning}</p>}
           {ticketWarning && <p className="inline-notice" role="status">{ticketWarning}</p>}
           {ticketDownloadError && <p className="form-feedback" role="alert">{ticketDownloadError}</p>}
-          {!visibleRegistrations.length ? <div className="empty-state"><h2>No registrations yet</h2><p>When you register for a published event, it will appear here.</p><a className="button button-primary" href="/events">Explore events</a></div> : (
+          {!visibleRegistrations.length ? <div className="empty-state"><h2>{registrations.length ? 'No matching registrations' : 'No registrations yet'}</h2><p>{registrations.length ? 'Try changing your search or filters.' : 'When you register for a published event, it will appear here.'}</p><a className="button button-primary" href="/events">Explore events</a></div> : (
             <div className="my-registration-list">
               {visibleRegistrations.map((registration) => {
                 const event = eventsByRegistration[String(registration.id)]
@@ -469,7 +539,7 @@ function MyEvents({ compact = false }) {
                     </div>
                     <div className="my-registration-action">
                       <span className={`registration-summary-status is-${summaryStatusTone}`}>{summaryStatus}</span>
-                      <button className="button button-primary button-small" type="button" onClick={() => setSelectedRegistrationId(String(registration.id))}>View details</button>
+                      <button className="button button-primary button-small" type="button" onClick={() => setSelectedRegistrationId(String(registration.id))}>View</button>
                       {registrationStatus === 'registered' && isPaid && !eventUnavailable && !payment
                         ? <a className="button button-outline button-small" href={paymentHref}>Complete payment</a>
                         : registrationStatus === 'registered' && isPaid && !eventUnavailable && payment?.payment_status === 'rejected'

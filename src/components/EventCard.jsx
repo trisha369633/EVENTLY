@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import fallbackImage from '../assets/hero.png'
-import { formatEventDate, formatFee, formatEventDateTime, getRegistrationAvailability, getStartingFee } from '../lib/eventUtils.js'
+import { formatEventDate, formatEventDateTime, getRegistrationAvailability } from '../lib/eventUtils.js'
 import Icon from './Icon.jsx'
-import StatusBadge from './StatusBadge.jsx'
 
 function EventCard({ event, registrationCount }) {
   const [imageSource, setImageSource] = useState(event.cover_image_url || fallbackImage)
   const availability = getRegistrationAvailability(event, registrationCount)
   const eventUrl = `/events/${encodeURIComponent(event.slug)}`
   const department = event.department_name
+  const mode = event.event_mode || 'Event'
 
   return (
     <article className="event-card">
@@ -19,28 +19,21 @@ function EventCard({ event, registrationCount }) {
           loading="lazy"
           onError={() => setImageSource(fallbackImage)}
         />
-        <span className="category-tag">{event.event_mode}</span>
-        {event.listing_type === 'competition' && <span className="category-tag competition-card-badge">Competition</span>}
+        <span className="category-tag">{mode}</span>
+        <span className={`status-badge event-poster-status${availability.closed ? ' status-closed' : ''}`}>
+          {availability.closed ? 'Closed' : 'Open'}
+        </span>
       </a>
       <div className="event-card-body">
-        <div className="event-card-status"><StatusBadge status={availability.state} /></div>
         <h3><a href={eventUrl}>{event.title}</a></h3>
         <p className="event-card-university">{department ? `${department} · ` : ''}{event.institution_name}</p>
         <p className="event-card-description">{event.short_description}</p>
         <div className="event-card-facts">
-          <span><Icon name="location" size={15} />{event.venue}</span>
-          <span><Icon name="clock" size={15} />Closes {formatEventDateTime(event.registration_deadline)}</span>
+          <span><Icon name="location" size={15} /><small>Venue</small><strong>{event.venue || 'To be announced'}</strong></span>
+          <span><Icon name="clock" size={15} /><small>Registration closes</small><strong>{formatEventDateTime(event.registration_deadline)}</strong></span>
+          <span><Icon name="calendar" size={15} /><small>Event date</small><strong>{formatEventDate(event.event_start, { month: 'short', day: 'numeric', year: 'numeric' })}</strong></span>
         </div>
-        <div className="event-card-footer">
-          <span className="event-date"><Icon name="calendar" size={16} />{formatEventDate(event.event_start)}</span>
-          <a className="text-link" href={eventUrl} aria-label={`Details for ${event.title}`}>
-            Details <Icon name="arrow" size={16} />
-          </a>
-        </div>
-        <div className="event-card-extra">
-          <span>Starting from <strong>{formatFee(getStartingFee(event))}</strong></span>
-          {event.seat_limit !== null && <span>{availability.remaining === null ? `Up to ${event.seat_limit} seats` : `${availability.remaining} left`}</span>}
-        </div>
+        <a className="button event-card-view" href={eventUrl}>View details</a>
       </div>
     </article>
   )

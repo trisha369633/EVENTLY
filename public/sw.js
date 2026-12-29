@@ -1,9 +1,9 @@
-const CACHE_NAME = 'evently-static-v1'
+const CACHE_NAME = 'evently-static-v2'
 const CACHE_PREFIX = 'evently-static-'
 const MAX_CACHE_ENTRIES = 100
 const SAME_ORIGIN_STATIC_PATHS = [
   /^\/assets\/.+\.(?:js|css|woff2?|ttf|otf|eot|svg|png|jpe?g|webp|ico)$/i,
-  /^\/(?:favicon-64x64\.png|icons\.svg|manifest\.webmanifest|apple-touch-icon\.png|pwa-(?:192x192|512x512|maskable-512x512)\.png)$/i,
+  /^\/(?:evently-logo\.png|manifest\.webmanifest)$/i,
 ]
 
 self.addEventListener('install', (event) => {

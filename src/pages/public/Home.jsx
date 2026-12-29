@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import heroImage from '../../assets/hero.png'
+import { useEffect, useState } from 'react'
 import EventCard from '../../components/EventCard.jsx'
 import Icon from '../../components/Icon.jsx'
-import SectionHeading from '../../components/SectionHeading.jsx'
 import { formatEventDate } from '../../lib/eventUtils.js'
 import { getPublishedEvents, getPublicRegistrationCounts } from '../../services/eventService.js'
 
@@ -37,124 +35,81 @@ function Home() {
     }
   }, [])
 
-  const departments = useMemo(() => [...new Set(events.map((event) => event.department_name).filter(Boolean))], [events])
   const nextEvent = events[0]
 
   return (
     <>
-      <section className="hero-section">
-        <div className="container hero-grid">
-          <div className="hero-copy">
-            <span className="eyebrow hero-eyebrow"><span className="eyebrow-dot" /> THE FUTURE OF UNIVERSITY EVENTS</span>
-            <h1>Every campus event.<br /><span>One simple platform.</span></h1>
-            <p className="hero-description">
-              Discover university events, register in minutes, manage your registrations, and experience every campus moment — all in one place.
-            </p>
-            <div className="hero-actions">
-              <a className="button button-primary" href="/events">Explore Events <Icon name="arrow" size={18} /></a>
-              <a className="button button-outline" href="/register">Get Started</a>
+      <section className="redesign-hero">
+        <div className="container redesign-hero-inner">
+          <div className="redesign-hero-copy">
+            <span className="redesign-kicker">CAMPUS LIFE, ALL IN ONE PLACE</span>
+            <h1>Every campus event.<br />One simple pass.</h1>
+            <p>Find events, register, pay and walk in with one QR ticket. No paper tokens, no scattered forms.</p>
+            <div className="redesign-hero-actions">
+              <a className="button" href="/events">Explore events</a>
+              <a className="button" href="/register">Host an event</a>
             </div>
-            <div className="hero-trust"><span className="trust-avatars" aria-hidden="true"><i>S</i><i>T</i><i>A</i></span><span>Built for students, teachers &amp; alumni</span></div>
           </div>
-          <div className="hero-visual">
-            <div className="hero-image-frame">
-              <img src={heroImage} alt="University students enjoying an event together" />
-              <div className="hero-image-shade" />
-              <div className="hero-image-caption">
-                <span className="hero-caption-kicker">CAMPUS SPOTLIGHT</span>
-                <strong>Make room for<br />a little wonder.</strong>
-                <span className="caption-link">Explore what’s happening <Icon name="arrow" size={16} /></span>
-              </div>
-            </div>
-            <div className="hero-date-card">
-              <span className="mini-icon"><Icon name="calendar" size={18} /></span>
-              <span><small>NEXT UP</small><strong>{nextEvent?.title || 'Your next event'}</strong><small>{nextEvent ? `${formatEventDate(nextEvent.event_start, { month: 'short', day: 'numeric' })} · ${nextEvent.institution_name}` : 'Explore campus events'}</small></span>
-            </div>
-            <div className="hero-ticket-card">
-              <span className="ticket-icon"><Icon name="ticket" size={19} /></span>
-              <span><strong>Your next story</strong><small>starts right here</small></span>
-              <span className="ticket-arrow"><Icon name="arrow" size={16} /></span>
-            </div>
-            <span className="hero-sparkle" aria-hidden="true"><Icon name="sparkle" size={26} /></span>
-            <span className="hero-orbit" aria-hidden="true" />
+          <div className="redesign-ticket-stage" aria-label="Evently digital ticket preview">
+            <article className="redesign-ticket">
+              <span className="redesign-ticket-label">EVENTLY</span>
+              <strong>{nextEvent?.title || 'New events coming soon'}</strong>
+              <span>{nextEvent ? `${formatEventDate(nextEvent.event_start, { month: 'short', day: 'numeric' })} · ${nextEvent.institution_name}` : 'Fresh campus events will appear here.'}</span>
+              <div className="redesign-ticket-footer"><Icon name="ticket" size={18} /><span>{nextEvent ? 'Your next campus experience' : 'Check back soon'}</span></div>
+            </article>
+            <span className="redesign-ticket-pass"><Icon name="check" size={16} /> One QR, one entry</span>
           </div>
         </div>
-        <div className="hero-bottom container">
-          <span>DISCOVER</span><i /><span>CONNECT</span><i /><span>EXPERIENCE</span>
-        </div>
-      </section>
-
-      <section className="department-strip" aria-label="Departments supported">
-        <div className="container department-strip-inner">
-          <span>Events across your campus</span>
-          <div className="department-list">
-            {departments.slice(0, 6).map((department, index) => (
-              <span key={department}>{index > 0 && <i aria-hidden="true" />}{department}</span>
-            ))}
-          </div>
-          {!departments.length && !loading && <small>Explore published events from your institution</small>}
-        </div>
-      </section>
-
-      <section className="featured-section section-space">
-        <div className="container">
-          <SectionHeading
-            eyebrow="A GOOD PLACE TO START"
-            title="Find your next campus experience"
-            description="Explore upcoming events and be part of something memorable."
-            action={<a className="text-link text-link-large" href="/events">View all events <Icon name="arrow" size={18} /></a>}
-          />
-          {loading && <div className="event-grid event-grid-featured" aria-busy="true">{Array.from({ length: 3 }, (_, index) => <div className="event-skeleton" key={index} />)}</div>}
-          {eventError && <p className="inline-notice" role="status">{eventError}</p>}
-          {!loading && !eventError && events.length > 0 && (
-            <div className="event-grid event-grid-featured">
-              {events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} registrationCount={counts[String(event.id)]} />)}
-            </div>
-          )}
-          {!loading && !eventError && events.length === 0 && <div className="empty-state"><h2>No upcoming events yet</h2><p>Check back soon for campus events.</p></div>}
-        </div>
-      </section>
-
-      <section className="journey-section section-space">
-        <div className="container">
-          <SectionHeading
-            eyebrow="THREE SIMPLE STEPS"
-            title="Your event journey, made simple"
-            description="From discovering an event to collecting your ticket."
-            align="center"
-          />
-          <div className="journey-grid">
-            <div className="journey-step"><div className="step-icon"><Icon name="compass" size={23} /></div><span className="step-number">01</span><h3>Discover events</h3><p>Find events from your university and departments.</p></div>
-            <div className="journey-connector" aria-hidden="true" />
-            <div className="journey-step"><div className="step-icon"><Icon name="check" size={23} /></div><span className="step-number">02</span><h3>Register</h3><p>Share your details securely and keep your registration in one place.</p></div>
-            <div className="journey-connector" aria-hidden="true" />
-            <div className="journey-step"><div className="step-icon"><Icon name="ticket" size={23} /></div><span className="step-number">03</span><h3>Track your event</h3><p>Find your registration details and event information in your dashboard.</p></div>
+        <div className="container redesign-browse">
+          <strong>What are you looking for?</strong>
+          <div>
+            <a href="/events?category=competition">Competitions</a>
+            <a href="/events?category=workshop">Workshops</a>
+            <a href="/events?category=event">Fests</a>
+            <a href="/events">All events</a>
           </div>
         </div>
       </section>
 
-      <section className="features-section section-space" id="about">
-        <div className="container">
-          <SectionHeading
-            eyebrow="MADE FOR CAMPUS LIFE"
-            title="Everything your event needs"
-            description="Less time figuring things out. More time being part of it."
-          />
-          <div className="features-grid">
-            <div className="feature-item"><div className="feature-icon"><Icon name="check" size={21} /></div><h3>Easy registration</h3><p>Sign up for university events without unnecessary hassle.</p></div>
-            <div className="feature-item"><div className="feature-icon"><Icon name="shield" size={21} /></div><h3>Clear event fees</h3><p>Review the registration fee, then submit payment proof for verification when the event requires payment.</p></div>
-            <div className="feature-item"><div className="feature-icon"><Icon name="ticket" size={21} /></div><h3>Registration details</h3><p>Keep your sign-ups and event information together.</p></div>
-            <div className="feature-item"><div className="feature-icon"><Icon name="university" size={21} /></div><h3>Organized events</h3><p>A smoother event experience for participants and organizers.</p></div>
-          </div>
+      <section className="container redesign-features" id="about">
+        <h2>Everything your event needs</h2>
+        <div className="redesign-feature-grid">
+          <article className="redesign-feature redesign-feature-tickets">
+            <h3>QR tickets that replace paper tokens</h3>
+            <p>One digital pass carries every entry, perk and update.</p>
+            <div className="redesign-feature-pills"><span>Gate</span><span>T-shirt</span><span>Food</span><span>Gift kit</span></div>
+          </article>
+          <article className="redesign-feature redesign-feature-payments">
+            <h3>Verified payments</h3>
+            <p>Clear, secure payment confirmation for every registration.</p>
+            <span className="redesign-check"><Icon name="check" size={26} /></span>
+          </article>
+          <article className="redesign-feature redesign-feature-registration">
+            <h3>Solo, team or guest</h3>
+            <p>Register the way your event expects you to.</p>
+            <div className="redesign-attendees"><span>1</span><span>2</span><span>+</span></div>
+          </article>
+          <article className="redesign-feature redesign-feature-reports">
+            <h3>Live reports for organizers</h3>
+            <p>See registrations and attendance move in real time.</p>
+            <div className="redesign-bars" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+          </article>
         </div>
       </section>
 
-      <section className="closing-cta">
-        <span className="cta-accent" aria-hidden="true" />
-        <div className="container closing-cta-inner">
-          <div><span className="eyebrow eyebrow-light">THE CAMPUS IS CALLING</span><h2>Your next campus experience<br />starts here.</h2><p>Discover upcoming university events and be part of the excitement.</p></div>
-          <a className="button button-light" href="/events">Explore Events <Icon name="arrow" size={18} /></a>
+      <section className="container redesign-upcoming" aria-label="Upcoming events">
+        <div className="redesign-upcoming-heading">
+          <div><span className="redesign-section-label">FIND YOUR NEXT EXPERIENCE</span><h2>Upcoming campus events</h2></div>
+          <a href="/events">View all events <Icon name="arrow" size={16} /></a>
         </div>
+        {eventError && <p className="inline-notice" role="status">{eventError}</p>}
+        {loading && <div className="event-grid events-grid" aria-busy="true">{Array.from({ length: 3 }, (_, index) => <div className="event-skeleton" key={index} />)}</div>}
+        {!loading && !eventError && events.length > 0 && (
+          <div className="event-grid events-grid">
+            {events.slice(0, 3).map((event) => <EventCard key={event.id} event={event} registrationCount={counts[String(event.id)]} />)}
+          </div>
+        )}
+        {!loading && !eventError && events.length === 0 && <p className="redesign-no-events">No upcoming events yet. Check back soon.</p>}
       </section>
     </>
   )
