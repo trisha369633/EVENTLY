@@ -20,7 +20,7 @@ Copy `.env.local.example` to `.env.local`, then set:
 
 `.env.local` is ignored by Git. Never put a Supabase secret or service-role key in any `VITE_` variable. The client validates missing values and rejects server-only keys. Institution and department lists are read from active rows in the Supabase tables; no UI records are fabricated.
 
-In Supabase Auth URL Configuration, allow the app’s local and production `/login` URLs as redirect URLs. Keep RLS policies enabled for self-profile reads, self-role reads, institution/department reads, and a user’s own identity read/insert.
+In Supabase Auth URL Configuration, allow the app’s local and production `/my-evently` URLs as redirect URLs. Keep RLS policies enabled for self-profile reads, self-role reads, institution/department reads, and a user’s own identity read/insert.
 
 ## Routes
 
@@ -28,8 +28,7 @@ In Supabase Auth URL Configuration, allow the app’s local and production `/log
 - `/events` — searchable, filterable published events and competitions from Supabase
 - `/events/:slug` — published event or competition details
 - `/events/:slug/register` — authenticated participant registration, with team and member registration for competitions
-- `/login` — email or student/employee ID sign-in
-- `/register` — Supabase Auth registration
+- `/my-evently` — inline email/password sign-in and account creation, plus the signed-in profile and registration dashboard
 - `/dashboard` and `/dashboard/my-events` — participant registration dashboard with payment status, issued QR display, and ticket PDF download
 - `/admin`, `/admin/events`, `/admin/events/create`, `/admin/competitions/create`, `/admin/events/:id/edit`, `/admin/events/:id/preview`, `/admin/events/:id/registrations`, `/admin/registrations`, `/admin/organizations`, `/admin/settings`, `/admin/tickets`, `/admin/distributions` — super-admin panel
 - `/admin/reports/registrations`, `/admin/reports/payments`, `/admin/reports/revenue`, `/admin/participants`, `/admin/reports/benefits`, `/admin/reports/volunteers` — Super Admin reporting center
@@ -150,34 +149,11 @@ The search RPC returns profile name/email, institution/department names, all pla
 
 Until the migration is applied and verified, the Volunteer Management page reports the missing RPC rather than attempting direct `user_roles` or profile-table writes. Do not grant browser table-write privileges to enable role management.
 
-## ID sign-in Edge Function
+Sign-in and account creation use Supabase email/password auth inline on `/my-evently`. Account confirmation links return to `/my-evently`; identity details can be added later from the signed-in profile.
 
-Email login works directly through Supabase Auth. Student/employee ID login requires deployment of `supabase/functions/login-with-id/index.ts`; it is not live until deployed.
+## Phase 18 featured Home event
 
-1. Install and authenticate the Supabase CLI, then link the existing project:
-
-   ```sh
-   supabase login
-   supabase link --project-ref <project-ref>
-   ```
-
-2. Copy `supabase/.env.local.example` to `supabase/.env.local` and fill in the values. Keep the server-only key there; `*.local` is ignored by Git. Set the secrets in the linked project:
-
-   ```sh
-   supabase secrets set --env-file supabase/.env.local
-   ```
-
-   `APP_ALLOWED_ORIGIN` should be the exact deployed web origin. `SUPABASE_URL` is provided by the Supabase Edge runtime, but the local env file also supports `supabase functions serve`. Never put the server-only key in frontend env files.
-
-3. Deploy without gateway JWT verification because ID login starts before the user has a session:
-
-   ```sh
-   supabase functions deploy login-with-id --no-verify-jwt
-   ```
-
-For local function testing, use `supabase functions serve login-with-id --no-verify-jwt --env-file supabase/.env.local`.
-
-The function performs a small per-isolate attempt limit and returns generic credential errors. This is only best-effort abuse protection; configure durable rate limiting and CAPTCHA or equivalent controls before production.
+The Home hero card uses the published event with `is_featured = true`, falling back to the most recently created published event. Apply `supabase/manual/phase18_featured_home_event.sql` manually as a database owner before deploying the matching frontend. It adds the `is_featured` flag, enforces one featured event, clears the flag when an event is unpublished, and adds a Super Admin-checked RPC for selecting the featured event. The application does not run SQL.
 
 ## Database assumptions
 

@@ -38,6 +38,33 @@ const EVENT_COLUMNS = [
   'updated_at',
 ].join(', ')
 
+function isMissingFeaturedColumn(error) {
+  const message = String(error?.message || '').toLowerCase()
+  return error?.code === '42703'
+    || error?.code === 'PGRST204'
+    || (message.includes('is_featured') && (message.includes('does not exist') || message.includes('schema cache')))
+}
+
+async function addFeaturedEventFlags(events) {
+  if (!events.length) return []
+  const { data, error } = await getSupabaseClient()
+    .from('events')
+    .select('id')
+    .eq('is_featured', true)
+    .in('id', events.map((event) => event.id))
+
+  if (error) {
+    if (isMissingFeaturedColumn(error)) {
+      console.warn('Home event feature selection is not installed. Apply supabase/manual/phase18_featured_home_event.sql.')
+      return events.map((event) => ({ ...event, is_featured: false }))
+    }
+    throw error
+  }
+
+  const featuredIds = new Set((data || []).map((event) => String(event.id)))
+  return events.map((event) => ({ ...event, is_featured: featuredIds.has(String(event.id)) }))
+}
+
 function uniqueIds(rows, column) {
   return [...new Set(rows.map((row) => row[column]).filter(Boolean))]
 }
@@ -76,7 +103,7 @@ export async function getPublishedEvents() {
     .order('event_start', { ascending: true })
 
   if (error) throw error
-  return addEventLabels(data || [])
+  return addFeaturedEventFlags(await addEventLabels(data || []))
 }
 
 export async function getPublishedEventBySlug(slug) {
@@ -132,7 +159,7 @@ export async function getAdminEvents() {
     .order('event_start', { ascending: true })
 
   if (error) throw error
-  return addEventLabels(data || [])
+  return addFeaturedEventFlags(await addEventLabels(data || []))
 }
 
 export async function getAdminEventsByIds(eventIds) {
@@ -178,6 +205,19 @@ export async function updateEventStatus(eventId, status) {
     .select('id, status')
     .single()
 
+  if (error) throw error
+  return data
+}
+
+export async function setFeaturedHomeEvent(eventId) {
+  await requireSuperAdmin()
+  const { data, error } = await getSupabaseClient().rpc('admin_set_featured_event', {
+    p_event_id: Number(eventId),
+  })
+
+  if (error?.code === 'PGRST202' || String(error?.message || '').includes('admin_set_featured_event')) {
+    throw new Error('Apply supabase/manual/phase18_featured_home_event.sql before selecting a featured Home event.')
+  }
   if (error) throw error
   return data
 }

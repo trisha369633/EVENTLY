@@ -12,7 +12,7 @@ function ProtectedRoute({ children, roles: requiredRoles = [], unauthorizedRedir
   useEffect(() => {
     if (!loading && !user) {
       const returnTo = `${window.location.pathname}${window.location.search}`
-      navigate(`/login?next=${encodeURIComponent(returnTo)}`, { replace: true })
+      navigate(`/my-evently?auth=login&next=${encodeURIComponent(returnTo)}`, { replace: true })
     } else if (!loading && user && !isAuthorized && denialDestination && window.location.pathname !== denialDestination) {
       navigate(denialDestination, { replace: true })
     }

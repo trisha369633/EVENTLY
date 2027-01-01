@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import EventCard from '../../components/EventCard.jsx'
 import Icon from '../../components/Icon.jsx'
 import { getRegistrationAvailability, getStartingFee } from '../../lib/eventUtils.js'
+import { navigate } from '../../lib/navigation.js'
 import { getPublishedEvents, getPublicRegistrationCounts } from '../../services/eventService.js'
 
 function Events() {
   const [events, setEvents] = useState([])
   const [counts, setCounts] = useState({})
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') || '')
   const [institutionId, setInstitutionId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [mode, setMode] = useState('')
@@ -26,6 +27,12 @@ function Events() {
   const [countWarning, setCountWarning] = useState('')
   const [retry, setRetry] = useState(0)
   const [now] = useState(() => Date.now())
+
+  useEffect(() => {
+    const syncSearch = () => setSearch(new URLSearchParams(window.location.search).get('search') || '')
+    window.addEventListener('popstate', syncSearch)
+    return () => window.removeEventListener('popstate', syncSearch)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -97,6 +104,11 @@ function Events() {
     setTimePeriod('upcoming')
     setSort('soonest')
     setFiltersOpen(false)
+    const params = new URLSearchParams(window.location.search)
+    params.delete('search')
+    params.delete('category')
+    const query = params.toString()
+    navigate(`/events${query ? `?${query}` : ''}`, { replace: true })
   }
 
   const toggleFilters = () => {

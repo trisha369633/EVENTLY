@@ -185,7 +185,7 @@ function EventDetails({ slug }) {
                 <div>
                   <strong>Sign in or create an account to view registration fees</strong>
                   <p>Sign in with your university account to see the fee for your role.</p>
-                  <a href={`/login?next=${encodeURIComponent(registrationHref)}`}>Sign in / Sign up</a>
+                  <a href={`/my-evently?auth=login&next=${encodeURIComponent(registrationHref)}`}>Sign in / Sign up</a>
                 </div>
               </div>
             ) : (
@@ -241,7 +241,7 @@ function EventDetails({ slug }) {
               : currentRegistration?.registration_status === 'registered' ? <a className="button button-primary button-wide redesign-register-action" href="/dashboard/my-events">Registered (View Ticket) <Icon name="arrow" size={18} /></a>
                 : currentRegistration?.registration_status === 'cancelled' ? <p className="inline-notice">Your registration was cancelled. Contact the event organizer for help.</p>
                   : availability.closed ? <button className="button button-primary button-wide" type="button" disabled>{availability.state}</button>
-                  : !user ? <a className="button button-primary button-wide" href={`/login?next=${encodeURIComponent(registrationHref)}`}>Sign in to Register <Icon name="arrow" size={18} /></a>
+                  : !user ? <a className="button button-primary button-wide" href={`/my-evently?auth=login&next=${encodeURIComponent(registrationHref)}`}>Sign in to Register <Icon name="arrow" size={18} /></a>
                       : canRegister ? <a className="button button-primary button-wide" href={registrationHref}>Register now <Icon name="arrow" size={18} /></a>
                         : <p className="inline-notice">Registration is available to participant accounts.</p>}
         </aside>

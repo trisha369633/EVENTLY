@@ -1,32 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import ChangePasswordDialog from '../../components/ChangePasswordDialog.jsx'
 import Icon from '../../components/Icon.jsx'
 import { useAuth } from '../../context/useAuth.js'
 import { navigate } from '../../lib/navigation.js'
+import MyEventlyAuth from './MyEventlyAuth.jsx'
 import MyEvents from './MyEvents.jsx'
-import ParticipantProfileEditor from './ParticipantProfileEditor.jsx'
 
 function Dashboard() {
-  const { user, profile, updateParticipantProfile, signOut, loading: authLoading } = useAuth()
-  const [editingProfile, setEditingProfile] = useState(false)
+  const { user, profile, signOut, loading: authLoading } = useAuth()
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
-  const [profileUpdated, setProfileUpdated] = useState(false)
+  const profileUpdated = new URLSearchParams(window.location.search).get('profileUpdated') === '1'
   const [logoutConfirm, setLogoutConfirm] = useState(false)
   const [actionError, setActionError] = useState('')
-  const editButtonRef = useRef(null)
   const fullName = profile?.full_name || user?.user_metadata?.full_name || 'Evently member'
   const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-
-  const closeProfileEditor = () => {
-    setEditingProfile(false)
-    window.requestAnimationFrame(() => editButtonRef.current?.focus())
-  }
-
-  const handleProfileSaved = (nextProfile, identityType) => {
-    updateParticipantProfile(nextProfile, identityType)
-    setProfileUpdated(true)
-    closeProfileEditor()
-  }
 
   const handleSignOut = async () => {
     setActionError('')
@@ -44,16 +31,7 @@ function Dashboard() {
   }
 
   if (!user) {
-    return (
-      <section className="my-evently-gate">
-        <h1>Sign in to continue.....</h1>
-        <p>Log in or create an account to view your profile and registrations.</p>
-        <div className="my-evently-gate-actions">
-          <a className="button" href="/login?next=%2Fmy-evently">Log in</a>
-          <a className="button" href="/register">Create account</a>
-        </div>
-      </section>
-    )
+    return <MyEventlyAuth />
   }
 
   return (
@@ -66,13 +44,9 @@ function Dashboard() {
           {profileUpdated && <span className="profile-update-confirmation" role="status">Profile updated.</span>}
         </div>
         <button
-          ref={editButtonRef}
           className="user-profile-edit"
           type="button"
-          onClick={() => {
-            setProfileUpdated(false)
-            setEditingProfile(true)
-          }}
+          onClick={() => navigate('/my-evently/edit')}
         >
           <Icon name="edit" size={17} /> Edit profile
         </button>
@@ -94,14 +68,6 @@ function Dashboard() {
         </div>
       </div>
       {changePasswordOpen && <ChangePasswordDialog onClose={() => setChangePasswordOpen(false)} />}
-      {editingProfile && user && (
-        <ParticipantProfileEditor
-          user={user}
-          profile={profile}
-          onClose={closeProfileEditor}
-          onSaved={handleProfileSaved}
-        />
-      )}
     </div>
   )
 }

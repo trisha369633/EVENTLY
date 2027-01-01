@@ -15,7 +15,7 @@ function AdminLayout({ children }) {
       items: [
         { href: '/admin/events/create', label: 'Create Event', active: path === '/admin/events/create' },
         { href: '/admin/competitions/create', label: 'Create Competition', active: path === '/admin/competitions/create' },
-        { href: '/admin/events', label: 'Manage Events', active: path === '/admin/events' || (/^\/admin\/events\/[^/]+/.test(path) && path !== '/admin/events/create'), badge: '1' },
+        { href: '/admin/events', label: 'Manage Events', active: path === '/admin/events' || (/^\/admin\/events\/[^/]+/.test(path) && path !== '/admin/events/create') },
       ],
     },
     {

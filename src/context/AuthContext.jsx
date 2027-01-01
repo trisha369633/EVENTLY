@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './authContextInstance.js'
 import { getSupabaseClient, getSupabaseConfigurationError } from '../lib/supabase.js'
-import { getFriendlyAuthError, registerWithEmail, signInWithEmail, signInWithIdentity, signOut } from '../services/authService.js'
+import { getFriendlyAuthError, registerWithEmail, signInWithEmail, signOut } from '../services/authService.js'
 import { ensureUserIdentity, getUserIdentity } from '../services/identityService.js'
 import { getProfile } from '../services/profileService.js'
 import { getPlatformRoles } from '../services/roleService.js'
@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
       const access = {
         profile: nextProfile,
         roles: nextRoles,
-        participantType: identity?.identity_type || null,
+        participantType: identity?.identity_type || String(currentUser.user_metadata?.identity_type || '').toLowerCase() || null,
       }
 
       if (isActive()) {
@@ -131,18 +131,6 @@ export function AuthProvider({ children }) {
     }
   }, [loadUserAccess])
 
-  const signInWithId = useCallback(async (input) => {
-    setAuthError('')
-    try {
-      const result = await signInWithIdentity(input)
-      const access = result.user ? await loadUserAccess(result.user) : null
-      return { ...result, roles: access?.roles || [] }
-    } catch (error) {
-      const message = getFriendlyAuthError(error, { idLogin: true })
-      throw new Error(message)
-    }
-  }, [loadUserAccess])
-
   const refreshUserProfile = useCallback(async () => {
     if (!user) return null
     const nextProfile = await getProfile(user.id)
@@ -187,7 +175,6 @@ export function AuthProvider({ children }) {
     authError,
     signUp,
     signIn,
-    signInWithId,
     signOut: logOut,
     refreshUserProfile,
     updateParticipantProfile,
@@ -202,7 +189,6 @@ export function AuthProvider({ children }) {
     authError,
     signUp,
     signIn,
-    signInWithId,
     logOut,
     refreshUserProfile,
     updateParticipantProfile,

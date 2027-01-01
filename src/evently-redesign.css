@@ -7,6 +7,9 @@
   --paper: #f6faf7;
   --soft-green: #e6f3ea;
   --border: #e5ebe7;
+  --home-hero-previous-min-height: clamp(640px, 78vh, 820px);
+  --home-hero-min-height: clamp(720px, 88vh, 920px);
+  --home-hero-height-increase: calc(var(--home-hero-min-height) - var(--home-hero-previous-min-height));
 }
 
 body {
@@ -147,21 +150,65 @@ body:has(.redesign-hero) .site-header {
 
 .redesign-hero {
   position: relative;
-  overflow: visible;
-  padding: 155px 0 56px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: var(--home-hero-min-height);
+  padding: 120px 0 110px;
   border-radius: 0 0 25px 25px;
-  background:
-    radial-gradient(ellipse at 83% 24%, rgba(200, 245, 96, 0.12), transparent 30%),
-    linear-gradient(125deg, #0b2a1d 0%, #0d3928 58%, #14533a 100%);
+  background: #0b2a1d;
   color: white;
 }
 
+.redesign-hero-background {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1200ms ease-in-out;
+  pointer-events: none;
+}
+
+.redesign-hero-background-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.redesign-hero-background-poster {
+  object-fit: cover;
+  object-position: center;
+}
+
+.redesign-hero-background.is-active {
+  opacity: 1;
+}
+
+.redesign-hero-image-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(11, 42, 29, 0.68) 0%,
+    rgba(11, 42, 29, 0.58) 60%,
+    rgba(11, 42, 29, 0.72) 100%
+  );
+  pointer-events: none;
+}
+
 .redesign-hero-inner {
+  position: relative;
+  z-index: 2;
+  flex: 1 0 auto;
   min-height: 335px;
   display: grid;
   grid-template-columns: 1.08fr 0.92fr;
   align-items: center;
-  gap: 64px;
+  gap: 72px;
 }
 
 .redesign-hero-copy {
@@ -181,21 +228,31 @@ body:has(.redesign-hero) .site-header {
 .redesign-hero-copy h1 {
   margin: 0 0 18px;
   color: white;
-  font-size: clamp(42px, 5.3vw, 66px);
   font-weight: 750;
-  letter-spacing: -2.5px;
-  line-height: 1.06;
+  line-height: 1;
 }
 
-.redesign-hero-copy p {
-  max-width: 510px;
-  margin: 0;
-  color: #d4e3d8;
-  font-size: 15px;
-  line-height: 1.75;
+.redesign-hero-title-primary,
+.redesign-hero-title-secondary {
+  display: block;
+}
+
+.redesign-hero-title-primary {
+  font-size: clamp(2rem, 3.6vw, 3.1rem);
+  letter-spacing: -1.6px;
+  white-space: nowrap;
+}
+
+.redesign-hero-title-secondary {
+  margin-top: 5px;
+  font-size: clamp(1.5rem, 2.5vw, 2.2rem);
+  font-weight: 650;
+  letter-spacing: -1px;
 }
 
 .redesign-hero-actions {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 11px;
@@ -225,85 +282,176 @@ body:has(.redesign-hero) .site-header {
 
 .redesign-ticket-stage {
   position: relative;
-  width: min(100%, 390px);
-  min-height: 310px;
+  width: min(100%, 380px);
+  min-height: 410px;
   justify-self: center;
   display: grid;
   place-items: center;
-  transform: rotate(2.5deg);
+  overflow: visible;
 }
 
 .redesign-ticket-stage::before,
 .redesign-ticket-stage::after {
   position: absolute;
-  width: 76%;
-  height: 78%;
-  border-radius: 17px;
   content: '';
 }
 
 .redesign-ticket-stage::before {
   background: #ff8a3d;
-  transform: rotate(-8deg) translate(-10px, 1px);
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: min(100%, 340px);
+  height: 375px;
+  border-radius: 16px;
+  transform: translate(-50%, -50%) rotate(-4deg) translate(-10px, 8px);
 }
 
 .redesign-ticket-stage::after {
-  background: #c8f560;
-  transform: rotate(5deg) translate(9px, -8px);
+  display: none;
 }
 
 .redesign-ticket {
   position: relative;
   z-index: 1;
-  width: 79%;
-  min-height: 245px;
+  width: min(100%, 340px);
+  min-height: 350px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  padding: 25px 25px 0;
+  padding: 0;
   overflow: hidden;
-  border-radius: 16px;
-  background: linear-gradient(145deg, #c8f560, #e6f3ea);
+  border-radius: 15px;
+  background: #fff;
   color: #0b2a1d;
-  box-shadow: 0 18px 38px rgba(2, 20, 12, 0.19);
+  box-shadow: 0 15px 32px rgba(2, 20, 12, 0.2);
+  transform: rotate(2deg);
 }
 
-.redesign-ticket-label {
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 1.2px;
+.redesign-ticket-header {
+  min-height: 125px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 24px;
+  background: linear-gradient(120deg, #c8f560, #70dd91);
+  color: #0b2a1d;
 }
 
-.redesign-ticket > strong {
+.redesign-ticket-header > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #214b31;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.45px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-transform: uppercase;
+}
+
+.redesign-ticket-header > strong {
+  display: -webkit-box;
   overflow: hidden;
   font-family: var(--heading);
-  font-size: 22px;
-  line-height: 1.25;
-  text-overflow: ellipsis;
+  font-size: clamp(24px, 2.2vw, 30px);
+  font-weight: 750;
+  line-height: 1.08;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.redesign-ticket > span:not(.redesign-ticket-label) {
-  color: #315541;
-  font-size: 12px;
+.redesign-ticket-body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  grid-template-rows: minmax(150px, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 18px 22px 16px;
+}
+
+.redesign-ticket-details {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.redesign-ticket-details > div {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.redesign-ticket-details small {
+  color: #76857a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.redesign-ticket-details span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #183a29;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.redesign-ticket-qr {
+  width: 104px;
+  height: 104px;
+  justify-self: end;
+  color: #0b2a1d;
 }
 
 .redesign-ticket-footer {
   min-height: 54px;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 11px;
-  margin: auto -25px 0;
-  padding: 0 25px;
-  background: #fff;
-  color: #355b45;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd8ce;
+  color: #5a6e60;
+}
+
+.redesign-ticket-status {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border-radius: 999px;
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.redesign-ticket-status.is-open {
+  background: #e4f5e9;
+  color: #14533a;
+}
+
+.redesign-ticket-status.is-closed {
+  background: #fff0e7;
+  color: #96552e;
+}
+
+.redesign-ticket-status.is-placeholder {
+  background: #eef3f0;
+  color: #52665a;
 }
 
 .redesign-ticket-pass {
   position: absolute;
   z-index: 2;
-  right: 1%;
-  bottom: 5px;
+  left: 3%;
+  bottom: 7px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -319,56 +467,93 @@ body:has(.redesign-hero) .site-header {
 
 .redesign-browse {
   position: relative;
-  z-index: 2;
+  z-index: 20;
   min-height: 76px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  margin-top: 52px;
-  padding: 12px 18px 12px 23px;
+  gap: 16px;
+  margin-top: -38px;
+  padding: 10px 12px 10px 24px;
   border: 1px solid #e5ebe7;
-  border-radius: 16px;
+  border-radius: 9999px;
   background: #fff;
-  box-shadow: 0 12px 28px rgba(16, 52, 34, 0.08);
-  color: #193c2a;
+  box-shadow: 0 12px 32px rgba(11, 42, 29, 0.12);
+  color: #0b2a1d;
 }
 
-.redesign-browse > strong {
-  font-family: var(--heading);
+.redesign-browse-search {
+  min-width: 180px;
+  flex: 1 1 260px;
+}
+
+.redesign-browse-search input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #0b2a1d;
   font-size: 14px;
+  font-weight: 600;
+}
+
+.redesign-browse-search input::placeholder {
+  color: #0b2a1d;
+  opacity: 1;
 }
 
 .redesign-browse > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 7px;
 }
 
 .redesign-browse a {
-  min-height: 38px;
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
-  padding: 0 15px;
-  border: 1px solid #e4ece6;
+  padding: 0 18px;
+  border: 0;
   border-radius: 999px;
-  background: #f6faf7;
-  color: #254b35;
+  background: #eef3f0;
+  color: #0b2a1d;
   font-size: 12px;
   font-weight: 650;
   text-decoration: none;
   white-space: nowrap;
 }
 
+.redesign-browse a:last-child {
+  padding-inline: 20px;
+  background: #c8f560;
+  color: #0b2a1d;
+  font-weight: 700;
+}
+
 .redesign-browse a:hover {
-  border-color: #c8f560;
-  background: #f1fbdc;
+  background: #e2eedf;
+}
+
+.redesign-browse a:last-child:hover {
+  background: #c8f560;
 }
 
 .redesign-features {
   padding-top: 70px;
   padding-bottom: 62px;
+}
+
+@media (min-width: 761px) {
+  .redesign-browse {
+    transform: translateY(calc(70px - var(--home-hero-height-increase)));
+  }
+
+  .redesign-features {
+    margin-top: calc(0px - var(--home-hero-height-increase));
+  }
 }
 
 .redesign-features > h2,
@@ -1208,7 +1393,7 @@ body:has(.redesign-hero) .site-header {
   }
 
   .redesign-hero-inner {
-    gap: 35px;
+    gap: 48px;
   }
 
   .event-card-facts > span {
@@ -1394,23 +1579,31 @@ body:has(.redesign-hero) .site-header {
   }
 
   .redesign-hero {
-    padding: 120px 0 43px;
+    min-height: var(--home-hero-previous-min-height);
+    justify-content: center;
+    padding: 120px 0 70px;
     border-radius: 0 0 18px 18px;
   }
 
   .redesign-hero-inner {
+    flex: 0 0 auto;
     min-height: 0;
     grid-template-columns: 1fr;
+    align-content: center;
     gap: 25px;
   }
 
   .redesign-hero-copy h1 {
-    font-size: clamp(39px, 9vw, 55px);
     letter-spacing: -1.8px;
   }
 
-  .redesign-hero-copy p {
-    font-size: 13px;
+  .redesign-hero-title-primary {
+    font-size: clamp(1.65rem, 8vw, 2rem);
+    letter-spacing: -1.2px;
+  }
+
+  .redesign-hero-title-secondary {
+    font-size: clamp(1.35rem, 6.6vw, 1.65rem);
   }
 
   .redesign-hero-actions {
@@ -1418,22 +1611,18 @@ body:has(.redesign-hero) .site-header {
   }
 
   .redesign-ticket-stage {
-    width: min(100%, 350px);
-    min-height: 270px;
-  }
-
-  .redesign-ticket {
-    min-height: 210px;
-    padding: 19px 20px 0;
+    width: min(100%, 400px);
+    min-height: 410px;
   }
 
   .redesign-ticket-footer {
-    margin-inline: -20px;
-    padding-inline: 20px;
+    margin: 0;
+    padding-inline: 0;
   }
 
   .redesign-ticket-pass {
-    right: 2%;
+    right: auto;
+    left: 3%;
     bottom: 3px;
   }
 
@@ -1441,7 +1630,7 @@ body:has(.redesign-hero) .site-header {
     align-items: flex-start;
     flex-direction: column;
     gap: 12px;
-    margin-top: 34px;
+    margin-top: -84px;
     padding: 16px;
   }
 
@@ -1451,6 +1640,12 @@ body:has(.redesign-hero) .site-header {
     gap: 7px;
   }
 
+  .redesign-browse-search {
+    width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
   .redesign-browse a {
     min-height: 34px;
     padding-inline: 11px;
@@ -1458,7 +1653,7 @@ body:has(.redesign-hero) .site-header {
   }
 
   .redesign-features {
-    padding-top: 50px;
+    padding-top: 64px;
     padding-bottom: 36px;
   }
 
@@ -2404,7 +2599,6 @@ body:has(.redesign-hero) .site-header {
   }
 }
 
-.my-evently-gate,
 .my-evently-loading {
   min-height: calc(100vh - 88px);
   display: flex;
@@ -2416,20 +2610,533 @@ body:has(.redesign-hero) .site-header {
   text-align: center;
 }
 
-.my-evently-gate {
+.my-evently-loading {
+  color: #64756a;
+  font-size: 13px;
+}
+
+.my-evently-auth-gate {
+  min-height: calc(100vh - 148px);
+  display: grid;
+  place-items: center;
+  padding: 36px 20px 54px;
+  background: #fff;
+}
+
+.my-evently-auth-gate-content {
+  width: min(100%, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.my-evently-auth-gate-illustration {
+  position: relative;
+  width: 174px;
+  height: 174px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 13px;
+}
+
+.my-evently-auth-gate-backdrop {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: #edf7f0;
+  box-shadow: 0 12px 28px rgba(11, 42, 29, 0.08);
+}
+
+.my-evently-auth-gate-illustration > img {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  object-fit: contain;
+  transform: rotate(-8deg);
+}
+
+.my-evently-auth-gate-sparks {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 6px;
+  width: 56px;
+  height: 54px;
+  fill: none;
+  stroke: #0b2a1d;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.my-evently-auth-gate-lock {
+  position: absolute;
+  z-index: 2;
+  right: -8px;
+  bottom: -4px;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: #0b2a1d;
+  box-shadow: 0 4px 12px rgba(11, 42, 29, 0.18);
+  transform: rotate(10deg);
+}
+
+.my-evently-auth-gate-lock svg {
+  width: 31px;
+  height: 31px;
+}
+
+.my-evently-auth-gate-lock path,
+.my-evently-auth-gate-lock rect {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.my-evently-auth-gate-lock rect {
+  fill: #0b2a1d;
+}
+
+.my-evently-auth-gate-lock circle {
+  fill: #fff;
+}
+
+.my-evently-auth-gate-content > h1 {
+  margin: 0 0 10px;
+  color: #0b2a1d;
+  font-family: var(--heading);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.my-evently-auth-gate-content > p {
+  max-width: 300px;
+  margin: 0 auto 24px;
+  color: #5f6f68;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.my-evently-auth-gate-actions {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+.my-evently-auth-gate-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid #0b2a1d;
+  border-radius: 9999px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.my-evently-auth-gate-actions svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.my-evently-auth-gate-login {
+  min-width: 148px;
+  background: #0b2a1d;
+  color: #fff;
+}
+
+.my-evently-auth-gate-login:hover {
+  background: #14532d;
+}
+
+.my-evently-auth-gate-register {
+  min-width: 168px;
+  background: #fff;
+  color: #0b2a1d;
+}
+
+.my-evently-auth-gate-register:hover {
+  background: #f3f8f4;
+}
+
+.my-evently-auth-gate-divider {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  color: #76837a;
+  font-size: 13px;
+}
+
+.my-evently-auth-gate-divider::before,
+.my-evently-auth-gate-divider::after {
+  flex: 1;
+  border-top: 1px solid #e5ebe7;
+  content: '';
+}
+
+.my-evently-auth-page {
+  min-height: calc(100vh - 148px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px 54px;
+  background: #fff;
+}
+
+.my-evently-auth-card {
+  width: min(100%, 420px);
+  padding: 0;
   border: 0;
   border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 
-.my-evently-gate h1 {
-  margin: 0 0 9px;
-  color: #183a29;
+.my-evently-auth-card.is-register {
+  width: min(100%, 680px);
+}
+
+.my-evently-auth-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.my-evently-auth-logo {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 9px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.my-evently-auth-header h1 {
+  margin: 0;
+  color: #111827;
   font-family: var(--heading);
-  font-size: 20px;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  line-height: 1.25;
+}
+
+.my-evently-auth-header p {
+  margin: 6px 0 0;
+  color: #68746c;
+  font-size: 14px;
+}
+
+.my-evently-auth-support-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #16825d;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.35px;
-  line-height: 1.35;
+  cursor: pointer;
+}
+
+.my-evently-auth-message {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #f1d5b8;
+  border-radius: 9px;
+  background: #fff8f1;
+  color: #80501e;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.my-evently-auth-message.is-success {
+  border-color: #c9e2d1;
+  background: #f0f8f2;
+  color: #266442;
+}
+
+.my-evently-login-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 25px;
+}
+
+.my-evently-auth-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  color: #25332b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.my-evently-auth-field input:not([type='radio']),
+.my-evently-auth-field select {
+  width: 100%;
+  height: 44px;
+  border: 1.5px solid #cbd4d8;
+  border-radius: 9999px;
+  padding: 0 15px;
+  outline: none;
+  background: #fff;
+  color: #202923;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.my-evently-auth-field input::placeholder {
+  color: #9aa5ad;
+}
+
+.my-evently-auth-field input:not([type='radio']):focus,
+.my-evently-auth-field select:focus {
+  border-color: #16825d;
+  box-shadow: 0 0 0 3px rgba(22, 130, 93, 0.1);
+}
+
+.my-evently-auth-field input:not([type='radio'])[aria-invalid='true'],
+.my-evently-auth-field select[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.my-evently-auth-field .field-error {
+  font-size: 12px;
+}
+
+.my-evently-remember-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #303a34;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.my-evently-remember-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #169b77;
+}
+
+.my-evently-auth-submit,
+.my-evently-auth-secondary {
+  width: 100%;
+  min-height: 44px;
+  border: 1.5px solid #0f3d24;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.my-evently-auth-submit {
+  background: #0f3d24;
+  color: #fff;
+}
+
+.my-evently-auth-submit:hover:not(:disabled) {
+  background: #14532d;
+}
+
+.my-evently-auth-submit:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.my-evently-auth-support-link {
+  justify-self: center;
+  margin-top: 1px;
+}
+
+.my-evently-auth-support-link:hover {
+  text-decoration: underline;
+}
+
+.my-evently-auth-support {
+  position: relative;
+  padding: 13px 36px 13px 14px;
+  border: 1px solid #dce8e1;
+  border-radius: 10px;
+  background: #f6faf7;
+  color: #0f3d24;
+  font-size: 13px;
+}
+
+.my-evently-auth-support > button {
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  border: 0;
+  background: none;
+  color: #52635a;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.my-evently-auth-support p {
+  margin: 4px 0 0;
+  color: #68746c;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.my-evently-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #76837a;
+  font-size: 13px;
+  text-align: center;
+}
+
+.my-evently-auth-divider::before,
+.my-evently-auth-divider::after {
+  flex: 1;
+  border-top: 1px solid #e5ebe7;
+  content: '';
+}
+
+.my-evently-auth-secondary {
+  background: #fff;
+  color: #14532d;
+}
+
+.my-evently-auth-secondary:hover {
+  background: #f3f8f4;
+}
+
+.my-evently-auth-existing-account {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 9999px;
+  padding: 12px 20px;
+  background: #f3f4f6;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.my-evently-auth-existing-account:hover {
+  background: #e9ebee;
+}
+
+.my-evently-auth-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 25px;
+  color: #849188;
+  font-size: 12px;
+}
+
+.my-evently-auth-footer img {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.my-evently-register-form {
+  margin-top: 18px;
+}
+
+.my-evently-register-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 17px;
+  margin-bottom: 17px;
+}
+
+.my-evently-participant-field {
+  grid-column: auto;
+}
+
+.my-evently-participant-field legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.my-evently-participant-options {
+  display: flex;
+  gap: 7px;
+}
+
+.my-evently-participant-options label {
+  min-height: 38px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #dce4df;
+  border-radius: 9999px;
+  color: #4c5d53;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.my-evently-participant-options label:has(input:checked) {
+  border-color: #6bb596;
+  background: #eff8f3;
+  color: #14532d;
+}
+
+.my-evently-participant-options input {
+  width: 16px;
+  min-width: 16px;
+  max-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  max-height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  appearance: auto;
+  accent-color: #169b77;
+}
+
+.my-evently-register-form > .my-evently-auth-submit {
+  display: block;
+}
+
+.my-evently-auth-card.is-register .my-evently-auth-header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5ebe7;
 }
 
 .nav-event-back {
@@ -2740,51 +3447,42 @@ body:has(.redesign-hero) .site-header {
   .redesign-detail-main .event-info-list > div {
     padding-block: 10px;
   }
-
-.my-evently-gate p {
-  margin: 0;
-  color: #748178;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.my-evently-gate-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 19px;
-}
-
-.my-evently-gate-actions .button {
-  min-height: 31px;
-  padding: 0 15px;
-  border: 0;
-  border-radius: 999px;
-  background: #ff8a3d;
-  color: #0b2a1d;
-  font-size: 10px;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.my-evently-gate-actions .button:hover {
-  background: #f8792c;
-  color: #0b2a1d;
-}
-
-.my-evently-loading {
-  color: #64756a;
-  font-size: 13px;
 }
 
 @media (max-width: 480px) {
-  .my-evently-gate,
   .my-evently-loading {
     min-height: calc(100vh - 70px);
     padding-inline: 18px;
   }
 
-  .my-evently-gate h1 {
-    font-size: 20px;
+  .my-evently-auth-page {
+    min-height: calc(100vh - 136px);
+    padding: 36px 20px 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .my-evently-auth-card,
+  .my-evently-auth-card.is-register {
+    padding: 0;
+  }
+
+  .my-evently-register-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .my-evently-participant-field {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .my-evently-auth-gate-actions {
+    flex-wrap: wrap;
+  }
+
+  .my-evently-auth-gate-actions button {
+    width: 100%;
+    min-width: 0;
   }
 }

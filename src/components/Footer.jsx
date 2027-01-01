@@ -8,7 +8,7 @@ function Footer() {
         <nav aria-label="Footer navigation">
           <a href="/events">Events</a>
           <a href="/#about">About</a>
-          <a href="/login">Log in</a>
+          <a href="/my-evently?auth=login">Log in</a>
           <span>© 2026 Evently</span>
         </nav>
       </div>

@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/useAuth.js'
 import { getSupabaseClient } from '../lib/supabase.js'
-import { getFriendlyAuthError, signInWithEmail, signInWithIdentity, signOut } from '../services/authService.js'
-import { listInstitutions } from '../services/profileService.js'
+import { getFriendlyAuthError, signInWithEmail } from '../services/authService.js'
 import './PasswordManagement.css'
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function isCredentialFailure(error) {
   const message = String(error?.message || '').toLowerCase()
@@ -13,39 +10,14 @@ function isCredentialFailure(error) {
     || message.includes('invalid credentials')
 }
 
-function ChangePasswordDialog({ isLoginPage = false, onClose }) {
-  const { user: activeUser } = useAuth()
-  const user = isLoginPage ? null : activeUser
-  const [identity, setIdentity] = useState('')
-  const [institutionId, setInstitutionId] = useState('')
-  const [institutions, setInstitutions] = useState([])
-  const [institutionsError, setInstitutionsError] = useState('')
-  const [institutionsLoading, setInstitutionsLoading] = useState(isLoginPage)
+function ChangePasswordDialog({ onClose }) {
+  const { user } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [signOutError, setSignOutError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!isLoginPage) return undefined
-    let active = true
-    listInstitutions()
-      .then((rows) => {
-        if (active) setInstitutions(rows)
-      })
-      .catch((loadError) => {
-        if (active) setInstitutionsError(getFriendlyAuthError(loadError))
-      })
-      .finally(() => {
-        if (active) setInstitutionsLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [isLoginPage])
 
   useEffect(() => {
     const closeOnEscape = (event) => {
@@ -55,27 +27,11 @@ function ChangePasswordDialog({ isLoginPage = false, onClose }) {
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [busy, onClose])
 
-  const loginById = isLoginPage && identity.trim() && !emailPattern.test(identity.trim())
-
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
     setSuccess('')
-    setSignOutError('')
 
-    const trimmedIdentity = identity.trim()
-    if (isLoginPage && !trimmedIdentity) {
-      setError('Enter your email address or Student / Employee ID.')
-      return
-    }
-    if (isLoginPage && !loginById && !emailPattern.test(trimmedIdentity)) {
-      setError('Enter a valid email address.')
-      return
-    }
-    if (isLoginPage && loginById && !institutionId) {
-      setError('Select your institution.')
-      return
-    }
     if (!currentPassword) {
       setError('Enter your current password.')
       return
@@ -92,17 +48,8 @@ function ChangePasswordDialog({ isLoginPage = false, onClose }) {
     setBusy(true)
     try {
       try {
-        if (loginById) {
-          await signInWithIdentity({
-            identityNumber: trimmedIdentity,
-            institutionId,
-            password: currentPassword,
-          })
-        } else {
-          const email = user?.email || trimmedIdentity
-          if (!email) throw new Error('Your account email could not be found.')
-          await signInWithEmail({ email, password: currentPassword })
-        }
+        if (!user?.email) throw new Error('Your account email could not be found.')
+        await signInWithEmail({ email: user.email, password: currentPassword })
       } catch (verificationError) {
         if (isCredentialFailure(verificationError)) {
           throw new Error('Current password is incorrect.')
@@ -120,20 +67,10 @@ function ChangePasswordDialog({ isLoginPage = false, onClose }) {
         throw updateError
       }
 
-      if (isLoginPage) {
-        try {
-          await signOut()
-        } catch (logoutError) {
-          setSignOutError(`Your password was updated, but sign out failed: ${logoutError.message}`)
-        }
-      }
-
-      setIdentity('')
-      setInstitutionId('')
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
-      setSuccess('Password updated successfully. You can now sign in with your new password.')
+      setSuccess('Your password has been updated.')
     } catch (submitError) {
       setError(submitError.message || getFriendlyAuthError(submitError))
     } finally {
@@ -167,34 +104,7 @@ function ChangePasswordDialog({ isLoginPage = false, onClose }) {
         <form className="password-management-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
           {error && <p className="password-management-message is-error" role="alert">{error}</p>}
           {success && <p className="password-management-message is-success" role="status">{success}</p>}
-          {signOutError && <p className="password-management-message is-error" role="status">{signOutError}</p>}
-          {isLoginPage ? (
-            <>
-              <label className="form-field">
-                <span>Email address or Student / Employee ID</span>
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={identity}
-                  onChange={(event) => setIdentity(event.target.value)}
-                  disabled={busy || Boolean(success)}
-                  placeholder="you@university.edu or your ID"
-                />
-              </label>
-              {loginById && (
-                <label className="form-field">
-                  <span>Institution</span>
-                  <select value={institutionId} onChange={(event) => setInstitutionId(event.target.value)} disabled={busy || institutionsLoading || Boolean(success)}>
-                    <option value="">{institutionsLoading ? 'Loading institutions…' : 'Select institution'}</option>
-                    {institutions.map((institution) => <option value={institution.id} key={institution.id}>{institution.name}</option>)}
-                  </select>
-                  {institutionsError && <small className="field-error">{institutionsError}</small>}
-                </label>
-              )}
-            </>
-          ) : (
-            <p className="password-management-account">Updating password for <strong>{user?.email || 'your signed-in account'}</strong></p>
-          )}
+          <p className="password-management-account">Updating password for <strong>{user?.email || 'your signed-in account'}</strong></p>
           <label className="form-field">
             <span>Current Password</span>
             <input type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} disabled={busy || Boolean(success)} />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { formatEventDate, formatEventDateTime } from '../../lib/eventUtils.js'
-import { getAdminEvents, getAdminRegistrationCounts, updateEventStatus } from '../../services/eventService.js'
+import { getAdminEvents, getAdminRegistrationCounts, setFeaturedHomeEvent, updateEventStatus } from '../../services/eventService.js'
 
 const pageSize = 10
 const statusOptions = ['all', 'draft', 'published', 'cancelled', 'completed']
@@ -88,11 +88,35 @@ function Events() {
     setSuccess('')
     try {
       await updateEventStatus(event.id, status)
-      setEvents((current) => current.map((item) => item.id === event.id ? { ...item, status } : item))
+      setEvents((current) => current.map((item) => item.id === event.id
+        ? { ...item, status, is_featured: status === 'published' && item.is_featured }
+        : item))
       setSuccess(`“${event.title}” is now ${status}.`)
       setConfirmAction(null)
     } catch (updateError) {
       setError(updateError.message || 'The event status could not be updated.')
+    } finally {
+      setBusyEvent('')
+    }
+  }
+
+  const featureEvent = async (event) => {
+    setBusyEvent(String(event.id))
+    setError('')
+    setSuccess('')
+    try {
+      await setFeaturedHomeEvent(event.id)
+      let updatedEvents
+      try {
+        updatedEvents = await getAdminEvents()
+      } catch (refreshError) {
+        setError(`“${event.title}” was featured, but the event list could not be refreshed: ${refreshError.message || 'Please reload the page.'}`)
+        return
+      }
+      setEvents(updatedEvents)
+      setSuccess(`“${event.title}” is featured on the Home page.`)
+    } catch (featureError) {
+      setError(featureError.message || 'The Home page featured event could not be updated.')
     } finally {
       setBusyEvent('')
     }
@@ -163,6 +187,24 @@ function Events() {
                         <div className="admin-row-actions">
                           <a className="text-link" href={`/admin/events/${event.id}/preview`}>View</a>
                           <a className="text-link" href={`/admin/events/${event.id}/edit`}>Edit</a>
+                          {event.status === 'published' && event.is_featured && (
+                            <span className="admin-featured-toggle is-featured" aria-label="Featured on Home">
+                              ★ Featured on Home
+                            </span>
+                          )}
+                          {event.status === 'published' && !event.is_featured && (
+                            <button
+                              className="admin-featured-toggle"
+                              type="button"
+                              disabled={Boolean(busyEvent)}
+                              onClick={() => void featureEvent(event)}
+                            >
+                              {busyEvent === String(event.id) ? 'Saving…' : 'Feature on Home'}
+                            </button>
+                          )}
+                          {event.status !== 'published' && (
+                            <span className="admin-featured-toggle is-disabled" aria-disabled="true">Publish to feature</span>
+                          )}
                           {event.status === 'draft' && <button className="inline-button" type="button" disabled={busyEvent === String(event.id)} onClick={() => promptStatusChange(event, 'published')}>Publish</button>}
                           {event.status === 'published' && <>
                             <button className="inline-button" type="button" disabled={busyEvent === String(event.id)} onClick={() => promptStatusChange(event, 'draft')}>Return to draft</button>

@@ -35,7 +35,7 @@ export async function listDepartments(institutionId) {
   return data
 }
 
-export async function getParticipantProfileEditorData(userId) {
+export async function getParticipantProfileData(userId) {
   const client = getSupabaseClient()
   const [profileResult, identityResult, institutionsResult, departmentsResult] = await Promise.all([
     client.from('profiles').select('*').eq('id', userId).maybeSingle(),
@@ -85,6 +85,55 @@ export async function saveParticipantProfileIdentity(input) {
   })
 
   if (error) throw error
+}
+
+export async function saveParticipantProfileDetails({ userId, bloodGroup, semester, avatarFile, removeAvatar }) {
+  const client = getSupabaseClient()
+  let avatarUrl = null
+  let uploadedPath = ''
+
+  if (avatarFile) {
+    const extension = avatarFile.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+    uploadedPath = `${userId}/${Date.now()}.${extension}`
+    const { error: uploadError } = await client.storage.from('avatars').upload(uploadedPath, avatarFile, {
+      contentType: avatarFile.type,
+      upsert: false,
+    })
+    if (uploadError) throw uploadError
+    avatarUrl = client.storage.from('avatars').getPublicUrl(uploadedPath).data.publicUrl
+  } else if (!removeAvatar) {
+    const { data: currentProfile, error: profileError } = await client
+      .from('profiles')
+      .select('avatar_url')
+      .eq('id', userId)
+      .maybeSingle()
+    if (profileError) throw profileError
+    avatarUrl = currentProfile?.avatar_url || null
+  }
+
+  const { data, error } = await client
+    .from('profiles')
+    .update({
+      blood_group: bloodGroup || null,
+      semester: semester || null,
+      avatar_url: avatarUrl,
+    })
+    .eq('id', userId)
+    .select('*')
+    .maybeSingle()
+
+  if (error || !data) {
+    if (uploadedPath) {
+      const { error: cleanupError } = await client.storage.from('avatars').remove([uploadedPath])
+      if (cleanupError) {
+        throw new Error(`${error?.message || 'Your profile could not be updated.'} The uploaded photo could not be cleaned up.`)
+      }
+    }
+    if (error) throw error
+    throw new Error('Your profile could not be updated.')
+  }
+
+  return data
 }
 
 export async function getAdminOrganizationLabels(institutionIds, departmentIds) {

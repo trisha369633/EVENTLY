@@ -12,8 +12,6 @@ const Home = lazy(() => import('./pages/public/Home.jsx'))
 const Events = lazy(() => import('./pages/public/Events.jsx'))
 const EventDetails = lazy(() => import('./pages/public/EventDetails.jsx'))
 const EventRegistration = lazy(() => import('./pages/public/EventRegistration.jsx'))
-const Login = lazy(() => import('./pages/auth/Login.jsx'))
-const Register = lazy(() => import('./pages/auth/Register.jsx'))
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard.jsx'))
 const AdminEvents = lazy(() => import('./pages/admin/Events.jsx'))
 const CreateEvent = lazy(() => import('./pages/admin/CreateEvent.jsx'))
@@ -37,6 +35,7 @@ const Organizations = lazy(() => import('./pages/admin/Organizations.jsx'))
 const AdminSettings = lazy(() => import('./pages/admin/Settings.jsx'))
 const AdminAccess = lazy(() => import('./pages/admin/AdminAccess.jsx'))
 const UserDashboard = lazy(() => import('./pages/user/Dashboard.jsx'))
+const EditProfile = lazy(() => import('./pages/user/EditProfile.jsx'))
 const MyEvents = lazy(() => import('./pages/user/MyEvents.jsx'))
 const VolunteerDashboard = lazy(() => import('./pages/volunteer/Dashboard.jsx'))
 const VolunteerScanner = lazy(() => import('./pages/volunteer/Scanner.jsx'))
@@ -74,9 +73,6 @@ function App() {
   }, [])
 
   const path = route.split('?')[0].replace(/\/+$/, '') || '/'
-
-  if (path === '/login') return <Suspense fallback={<PageLoading />}><Login /></Suspense>
-  if (path === '/register') return <Suspense fallback={<PageLoading />}><Register /></Suspense>
 
   const eventRegisterMatch = path.match(/^\/events\/([^/]+)\/register$/)
   const eventDetailsMatch = path.match(/^\/events\/([^/]+)$/)
@@ -163,6 +159,8 @@ function App() {
     page = <ProtectedRoute roles={['participant']}><MyEvents /></ProtectedRoute>
   } else if (path === '/my-evently') {
     page = <UserDashboard />
+  } else if (path === '/my-evently/edit' || path === '/edit-profile') {
+    page = <EditProfile />
   } else if (path === '/volunteer') {
     page = (
       <ProtectedRoute roles={['volunteer']}>
